@@ -27,6 +27,8 @@ Importimise ajal näitab olekuriba API võtme kontrolli. Pärast edukat kontroll
 
 Import võib sõltuvalt jooksude arvust aega võtta. Sama FIT-faili kordusimport jäetakse vahele. Lühiajaline API bearer-token jääb lokaalselt faili `.garmin-private\bearer-token-cache.json`; treeningute FIT-failid asuvad kaustas `data\fit`.
 
+API ZIP-ist võetakse FIT-faili baidid muutmata kujul. Algne ZIP-i failinimi ja ZIP-kirjes olev muutmisaeg säilitatakse kohalikul FIT-failil; failinime kokkupõrke korral lisatakse nimele lühike räsi. Programm ei taasta Windowsi failisüsteemi loomisaega; see aeg kujuneb importimisel.
+
 ## Kellast importimine
 
 1. Ühenda kell USB-andmekaabliga ja oota, kuni Windows selle kättesaadavaks teeb.

@@ -105,3 +105,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** API taustalõim edastab oleku- ja lõpptulemuse teated järjekorra kaudu; Tkinteri kasutajaliides uuendab neid põhilõimes. Eduka võtmekontrolli teade kuvatakse jooksude päringu ajal ning allalaadimise alguse teade pannakse järjekorda enne esimest FIT-päringut. Täpsustatud kasutusjuhendit.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** kasutaja näeb võtme kontrolli ja allalaadimise alguse olekut impordi ajal. Vajab kasutaja arvutis käivitamise kinnitust.
+
+## 2026-12-05 — API FIT-faili sisu ja metaandmete säilitamine
+
+- **Seotud Issue:** [#7 — Säilita API-st imporditud FIT-faili sisu ja ZIP-i ajatempel](https://github.com/margushanni/Jooksuanaluusija/issues/7).
+- **Eesmärk:** säilitada API ZIP-ist võetud FIT-faili algsed baidid, failinimi ja olemasolev muutmisaeg kohalikul koopial.
+- **Muudatused:** ZIP-ist kirjutatakse FIT-faili sisu muutmata kujul; ZIP-kirje turvaline failinimi ja muutmisaeg kantakse ajutisele failile ning lõplikule koopiale. Failinime kokkupõrkel lisatakse räsi. API ajutiste kaustade koristus toetab tegevusepõhiseid alamkaustu. Täiendatud `AGENTS.md` nõuab Issue’i leidmist/loomist enne projekti muutmist ning tulemuse ja staatuse uuendamist. Uuendatud juhendit.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** FIT-sisu säilib muutmata ja ZIP-i pakutav muutmisaeg kandub kohalikule koopiale. Windowsi loomisaega programm ei taasta; see kujuneb importimisel.

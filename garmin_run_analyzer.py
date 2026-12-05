@@ -15,7 +15,7 @@ import tkinter as tk
 import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Any
 
@@ -73,6 +73,24 @@ def _safe_number(value: Any) -> float | None:
 def _safe_heart_rate(value: Any) -> float | None:
     heart_rate = _safe_number(value)
     return heart_rate if heart_rate is not None and heart_rate > 0 else None
+
+
+def _fit_storage_path(digest: str, source_name: str) -> Path:
+    candidate = FIT_DIR / source_name
+    if not candidate.exists() or hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
+        return candidate
+
+    source_path = Path(source_name)
+    for length in (8, 16, len(digest)):
+        candidate = FIT_DIR / f"{source_path.stem}-{digest[:length]}{source_path.suffix}"
+        if not candidate.exists() or hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
+            return candidate
+    return FIT_DIR / f"{digest}-{source_name}"
+
+
+def _zip_member_mtime(member: zipfile.ZipInfo) -> float:
+    """Return the ZIP member's local modification time as a filesystem timestamp."""
+    return datetime(*member.date_time).timestamp()
 
 
 def _activity_items(response: Any) -> list[dict[str, Any]]:
@@ -827,9 +845,31 @@ class RunAnalyzer(tk.Tk):
                                 failures.append(f"Tegevuse {activity_id} ZIP-is puudub FIT-fail.")
                                 continue
                             for member_index, member in enumerate(fit_members, start=1):
-                                target = API_INCOMING_DIR / f"{activity_id}-{member_index}.fit"
+                                member_name = PurePosixPath(member.filename.replace("\\", "/")).name
+                                member_name = "".join(
+                                    "_" if ord(char) < 32 or char in '<>:"/\\|?*' else char
+                                    for char in member_name
+                                ).strip(" .")
+                                if not member_name or member_name in {".", ".."}:
+                                    member_name = f"activity-{member_index}.fit"
+                                activity_dir = API_INCOMING_DIR / str(activity_id)
+                                activity_dir.mkdir(parents=True, exist_ok=True)
+                                target = activity_dir / member_name
+                                if target.exists():
+                                    source_path = Path(member_name)
+                                    target = activity_dir / (
+                                        f"{source_path.stem}-{member_index}{source_path.suffix}"
+                                    )
                                 target.write_bytes(archive.read(member))
                                 paths.append(target)
+                                try:
+                                    stat = target.stat()
+                                    os.utime(target, (stat.st_atime, _zip_member_mtime(member)))
+                                except (OSError, OverflowError, ValueError) as exc:
+                                    if len(failures) < 8:
+                                        failures.append(
+                                            f"ZIP-i muutmisaja säilitamine, tegevus {activity_id}: {exc}"
+                                        )
                     except Exception as exc:
                         if len(failures) < 8:
                             failures.append(f"FIT-faili allalaadimine, tegevus {activity_id}: {exc}")
@@ -876,12 +916,7 @@ class RunAnalyzer(tk.Tk):
             )
         else:
             added, skipped, errors, examples = 0, 0, 0, []
-        for path in paths:
-            path.unlink(missing_ok=True)
-        try:
-            API_INCOMING_DIR.rmdir()
-        except OSError:
-            pass
+        shutil.rmtree(API_INCOMING_DIR, ignore_errors=True)
 
         self._refresh()
         key_status = "API võti oli õige" if api_key_valid else "API võtit ei saanud kinnitada"
@@ -929,7 +964,7 @@ class RunAnalyzer(tk.Tk):
                 if digest in self.runs:
                     skipped += 1
                     continue
-                target = FIT_DIR / f"{digest}.fit"
+                target = _fit_storage_path(digest, source.name)
                 if not target.exists():
                     shutil.copy2(source, target)
                 run = decode_run(target)

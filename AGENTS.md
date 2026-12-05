@@ -11,5 +11,7 @@
 
 ## GitHub Issues
 
-- Use the repository's GitHub Issues to track project work. Link the relevant issue in the log entry and, where practical, in commit messages.
-- If a new task has no matching issue, create or propose one before implementation according to the user's authorization and the available GitHub access.
+- At the start of every substantive project task, search the repository's GitHub Issues for an existing issue that matches the work, including closed issues to avoid duplicates.
+- Before changing project code or documentation, link the task to a matching issue. If there is no match and GitHub issue access is available, create an issue before implementation; otherwise tell the user and record the proposed issue in `logi.md`.
+- Link the issue in the `logi.md` entry and, where practical, in the commit message.
+- After implementation, comment on the issue with the changes and checks performed. Close it only when its acceptance criteria are met; otherwise leave it open and explain what remains.
