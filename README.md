@@ -87,7 +87,7 @@ Esimesel käivitamisel paigaldatakse vajalikud sõltuvused lokaalsesse `.venv` k
 ## Treeningute importimine
 
 - **Ühendatud kellast:** vajuta programmis **Otsi ühendatud Garmini kella**. Kui automaatotsing ei leia kella, saad valida FIT-kausta või üksikud failid.
-- **Garmin Connect Personal API-st:** vajuta **Impordi API-st…**, vali kuupäevavahemik ja sisesta API võti peidetud sisestusaknasse. Võtit ei salvestata.
+- **Garmin Connect Personal API-st:** vajuta **Impordi API-st…**, vali kuupäevavahemik ja sisesta API võti peidetud sisestusaknasse või laadi see UTF-8 tekstifailist. Võtit ega lähtefaili ei salvestata.
 
 Lühiajaline bearer-token salvestatakse lokaalselt faili `.garmin-private\bearer-token-cache.json`. FIT-treeningud ja analüüsitulemused salvestatakse `data` kausta. Need failid on `.gitignore`-iga GitHubist välja jäetud.
 

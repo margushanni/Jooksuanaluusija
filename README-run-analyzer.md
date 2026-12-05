@@ -20,7 +20,7 @@ Esimesel käivitamisel paigaldatakse vajalik SDK lokaalsesse `.venv` keskkonda n
 
 1. Käivita programm.
 2. Vajuta **Impordi API-st…** ja vali impordi algus- ning lõppkuupäev kalendrist või sisesta need kujul `AAAA-KK-PP`.
-3. Vajuta **Jätka API võtmega…** ja sisesta Garmin Personal API võti avanevasse peidetud sisestusaknasse. Võtit ei salvestata.
+3. Vajuta **Jätka API võtmega…** ja sisesta Garmin Personal API võti avanevasse peidetud sisestusaknasse või vajuta **Vali võtmefail…** ning vali UTF-8 tekstifail, mille sisuks on API võti. Võtit ega faili ei salvestata ega kopeerita programmi andmekausta.
 4. Programm otsib valitud ajavahemiku jooksud, laeb nende FIT-failid alla ja lisab jooksud lokaalsesse analüüsi. Pärast importi seatakse analüüsi kuupäevavahemik imporditud perioodile.
 
 Importimise ajal näitab olekuriba API võtme kontrolli. Pärast edukat kontrolli kuvatakse kohe, et võti on õige; kui jooksud on leitud, teatatakse allalaadimise algusest enne esimese FIT-faili päringut. Seejärel näidatakse allalaadimise ja analüüsi lisamise edenemist. Lõpus kuvatakse õnnestumise kokkuvõte. Kui võtme kontroll, allalaadimine või FIT-faili lugemine ebaõnnestub, näidatakse vea etappi ja kirjeldust.

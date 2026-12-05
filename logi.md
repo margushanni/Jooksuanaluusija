@@ -113,3 +113,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** ZIP-ist kirjutatakse FIT-faili sisu muutmata kujul; ZIP-kirje turvaline failinimi ja muutmisaeg kantakse ajutisele failile ning lõplikule koopiale. Failinime kokkupõrkel lisatakse räsi. API ajutiste kaustade koristus toetab tegevusepõhiseid alamkaustu. Täiendatud `AGENTS.md` nõuab Issue’i leidmist/loomist enne projekti muutmist ning tulemuse ja staatuse uuendamist. Uuendatud juhendit.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** FIT-sisu säilib muutmata ja ZIP-i pakutav muutmisaeg kandub kohalikule koopiale. Windowsi loomisaega programm ei taasta; see kujuneb importimisel.
+
+## 2026-12-05 — API võtme laadimine tekstifailist
+
+- **Seotud Issue:** [#8 — Luba valida Garmin API võtmefail importimise aknas](https://github.com/margushanni/Jooksuanaluusija/issues/8).
+- **Eesmärk:** lubada Garmin API võti importimise ajal failist valida, et vältida käsitsi kopeerimist või sisestamist.
+- **Muudatused:** peidetud võtmeaknas saab nüüd valida UTF-8 tekstifaili või jätkata võtme käsitsi sisestamist. Tühi või loetamatu fail annab veateate; faili sisu ei näidata ega salvestata. Uuendatud käivitusjuhendit.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** API võtme saab importimisel tekstifailist laadida. Visuaalne kontroll tegemata.

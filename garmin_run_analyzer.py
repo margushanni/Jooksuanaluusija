@@ -16,7 +16,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from garmin_fit_sdk import Decoder, Stream
@@ -746,16 +746,80 @@ class RunAnalyzer(tk.Tk):
         start_entry.focus_set()
 
     def _request_api_key(self, start_date: str, end_date: str) -> None:
-        api_key = simpledialog.askstring(
-            "Garmin Personal API",
-            "Sisesta Garmini Personal API võti. Seda ei salvestata; kasutatakse ainult selle päringu jaoks.",
-            show="*",
-            parent=self,
-        )
-        if not api_key or not api_key.strip():
-            return
+        dialog = tk.Toplevel(self)
+        dialog.title("Garmin Personal API võti")
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        dialog.grab_set()
 
-        api_key = api_key.strip()
+        content = ttk.Frame(dialog, padding=14)
+        content.pack(fill="both", expand=True)
+        ttk.Label(
+            content,
+            text="Sisesta võti käsitsi või vali tekstifail. Võtit ei salvestata ega kopeerita.",
+            wraplength=420,
+        ).pack(anchor="w", pady=(0, 8))
+
+        api_key_var = tk.StringVar(value="")
+        key_entry = ttk.Entry(content, textvariable=api_key_var, show="*", width=54)
+        key_entry.pack(fill="x", pady=(0, 6))
+        source_status = tk.StringVar(value="")
+        ttk.Label(content, textvariable=source_status, foreground="#555").pack(anchor="w")
+
+        def choose_key_file() -> None:
+            selected = filedialog.askopenfilename(
+                parent=dialog,
+                title="Vali Garmin API võtme tekstifail",
+                filetypes=(
+                    ("Võtmefailid", "*.txt *.key"),
+                    ("Kõik failid", "*.*"),
+                ),
+            )
+            if not selected:
+                return
+            try:
+                api_key = Path(selected).read_text(encoding="utf-8-sig").strip()
+            except (OSError, UnicodeError) as exc:
+                messagebox.showerror(
+                    "API võtmefaili ei saanud lugeda",
+                    f"Valitud faili lugemine ebaõnnestus: {exc}",
+                    parent=dialog,
+                )
+                return
+            if not api_key:
+                messagebox.showerror(
+                    "Tühi API võtmefail",
+                    "Valitud fail ei sisalda API võtit.",
+                    parent=dialog,
+                )
+                return
+            api_key_var.set(api_key)
+            source_status.set("Võti laaditi failist; selle sisu on peidetud.")
+            key_entry.focus_set()
+
+        def start_import() -> None:
+            api_key = api_key_var.get().strip()
+            if not api_key:
+                messagebox.showerror(
+                    "API võti puudub",
+                    "Sisesta API võti või vali võtmefail.",
+                    parent=dialog,
+                )
+                return
+            dialog.destroy()
+            self._start_api_import(api_key, start_date, end_date)
+
+        controls = ttk.Frame(content)
+        controls.pack(fill="x", pady=(12, 0))
+        ttk.Button(controls, text="Vali võtmefail…", command=choose_key_file).pack(side="left")
+        ttk.Button(controls, text="Katkesta", command=dialog.destroy).pack(side="right")
+        ttk.Button(controls, text="Alusta importi", command=start_import).pack(side="right", padx=(0, 8))
+        key_entry.focus_set()
+        dialog.bind("<Return>", lambda _event: start_import())
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self.wait_window(dialog)
+
+    def _start_api_import(self, api_key: str, start_date: str, end_date: str) -> None:
         self.api_button.configure(state="disabled")
         self.status.set(f"Kontrollin API võtit ning ühendan Garmin Connectiga: {start_date} kuni {end_date}…")
         self.update_idletasks()
