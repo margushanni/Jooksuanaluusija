@@ -323,6 +323,8 @@ class RunAnalyzer(tk.Tk):
         self.metric_var = tk.StringVar(value="RPE")
         self._date_defaults_set = False
         self._local_load_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
+        self._api_import_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
+        self._api_import_running = False
         self._build_ui()
         self._refresh()
         self._start_local_file_load()
@@ -739,10 +741,28 @@ class RunAnalyzer(tk.Tk):
         self.api_button.configure(state="disabled")
         self.status.set(f"Kontrollin API võtit ning ühendan Garmin Connectiga: {start_date} kuni {end_date}…")
         self.update_idletasks()
+        self._api_import_running = True
+        self.after(100, self._process_api_import_queue)
         worker = threading.Thread(
             target=self._download_api_files, args=(api_key, start_date, end_date), daemon=True
         )
         worker.start()
+
+    def _process_api_import_queue(self) -> None:
+        while True:
+            try:
+                kind, payload = self._api_import_queue.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "status":
+                self.status.set(payload)
+                self.update_idletasks()
+            elif kind == "done":
+                self._api_import_running = False
+                self._finish_api_import(*payload)
+                return
+        if self._api_import_running:
+            self.after(100, self._process_api_import_queue)
 
     def _download_api_files(self, api_key: str, start_date: str, end_date: str) -> None:
         paths: list[Path] = []
@@ -758,9 +778,8 @@ class RunAnalyzer(tk.Tk):
             with PersonalApiAuthenticator(bearer_token_cache_file=TOKEN_CACHE) as auth:
                 token = auth.obtain_token(api_key)
             api_key_valid = True
-            self.after(
-                0,
-                lambda: self.status.set("API võti on õige. Otsin valitud ajavahemiku jooksutreeninguid…"),
+            self._api_import_queue.put(
+                ("status", "API võti on õige. Otsin valitud ajavahemiku jooksutreeninguid…")
             )
             del api_key
 
@@ -784,11 +803,12 @@ class RunAnalyzer(tk.Tk):
                     offset += 100
 
                 activity_count = len(activities)
-                self.after(
-                    0,
-                    lambda count=activity_count: self.status.set(
-                        f"API võti on õige. Leidsin {count} jooksu; alustan FIT-failide allalaadimist…"
-                    ),
+                self._api_import_queue.put(
+                    (
+                        "status",
+                        f"API võti on õige. Leidsin {activity_count} jooksu; "
+                        "alustan FIT-failide allalaadimist…",
+                    )
                 )
                 stage = "FIT-failide allalaadimine"
                 for index, activity in enumerate(activities, start=1):
@@ -815,12 +835,12 @@ class RunAnalyzer(tk.Tk):
                             failures.append(f"FIT-faili allalaadimine, tegevus {activity_id}: {exc}")
                     if index % 5 == 0 or index == activity_count:
                         downloaded_files = len(paths)
-                        self.after(
-                            0,
-                            lambda done=index, total=activity_count, files=downloaded_files: self.status.set(
-                                f"API võti on õige. FIT-failide allalaadimine: {done}/{total} tegevust; "
-                                f"{files} faili alla laaditud…"
-                            ),
+                        self._api_import_queue.put(
+                            (
+                                "status",
+                                f"API võti on õige. FIT-failide allalaadimine: {index}/{activity_count} "
+                                f"tegevust; {downloaded_files} faili alla laaditud…",
+                            )
                         )
         except Exception as exc:
             failures.append(f"{stage}: {exc}")
@@ -829,11 +849,11 @@ class RunAnalyzer(tk.Tk):
                 del api_key
             except UnboundLocalError:
                 pass
-            self.after(
-                0,
-                lambda: self._finish_api_import(
-                    paths, activity_count, failures, start_date, end_date, api_key_valid
-                ),
+            self._api_import_queue.put(
+                (
+                    "done",
+                    (paths, activity_count, failures, start_date, end_date, api_key_valid),
+                )
             )
 
     def _finish_api_import(

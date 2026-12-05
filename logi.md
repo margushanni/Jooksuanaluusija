@@ -97,3 +97,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** FIT-ist loetakse sessiooni ning aktiivringide keskmine pulss. Lisatud mõõdiku valik; kõigi jooksude režiim kasutab sessiooni keskmist pulssi ja aktiivlõikude režiim aktiivringide pulssi. Puuduvad või nullpulsid jäetakse välja ning kokkuvõte näitab kasutatud jooksude/lõikude arvu, pulsi- ja tempovahemike tulemusi. Uuendatud juhendid.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** kasutaja saab vahetada RPE ja pulsisageduse analüüsi vahel. Visuaalne kontroll tegemata.
+
+## 2026-12-05 — API võtme kinnituse ja allalaadimise olek
+
+- **Seotud Issue:** [#6 — Näita API võtme kinnitust enne failide allalaadimist](https://github.com/margushanni/Jooksuanaluusija/issues/6).
+- **Eesmärk:** näidata API võtme edukat kontrolli ja FIT-failide allalaadimise algust enne failide saabumist.
+- **Muudatused:** API taustalõim edastab oleku- ja lõpptulemuse teated järjekorra kaudu; Tkinteri kasutajaliides uuendab neid põhilõimes. Eduka võtmekontrolli teade kuvatakse jooksude päringu ajal ning allalaadimise alguse teade pannakse järjekorda enne esimest FIT-päringut. Täpsustatud kasutusjuhendit.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** kasutaja näeb võtme kontrolli ja allalaadimise alguse olekut impordi ajal. Vajab kasutaja arvutis käivitamise kinnitust.
