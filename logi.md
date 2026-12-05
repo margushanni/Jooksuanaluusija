@@ -81,3 +81,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** lisatud olekuteated API võtme kontrolli, jooksude päringu, FIT-failide allalaadimise ja failide töötlemise kohta. Edu korral kuvatakse kokkuvõtte dialoog; API või FIT-i vea korral näidatakse etapp ja veakirjeldus.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** kasutaja saab API impordi käigust selge tagasiside ja vea korral täpsema kirjelduse.
+
+## 2026-12-05 — Topeltklõpsuga käivitusfail
+
+- **Seotud Issue:** kavandatud „Lisa Windowsi topeltklõpsuga käivitusfail”; GitHubi Issue’i tööriist ei võimaldanud uut Issue’it luua.
+- **Eesmärk:** lubada rakendust avada failile klõpsates, ilma et kasutaja peaks iga kord käsu PowerShelli sisestama.
+- **Muudatused:** lisatud `.bat` käivitusfail, mis käivitab olemasoleva seadistus- ja avamisskripti ning jätab vea korral veateate aknasse nähtavale. Uuendatud README juhendid.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** programmi saab käivitada topeltklõpsuga käivitusfailil; esimene käivitus paigaldab vajadusel sõltuvused.

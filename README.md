@@ -74,7 +74,9 @@ Windowsi töölauaprogramm Garmini jooksude importimiseks ja enesehinnangu (RPE 
 
 ## Käivitamine
 
-Ava PowerShell projekti kaustas ja käivita:
+Programmi avamiseks tee topeltklõps projekti kaustas oleval failil **Käivita Garmin jooksuanalüüs.bat**. Esimesel käivitusel paigaldatakse vajalikud sõltuvused lokaalsesse `.venv` keskkonda.
+
+PowerShellist saab programmi endiselt käivitada käsuga:
 
 ```powershell
 .\setup_run_analyzer.ps1

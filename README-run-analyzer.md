@@ -6,7 +6,9 @@ FIT-failide dekodeerimiseks kasutatakse Garmini FIT Python SDK-d (`garmin-fit-sd
 
 ## Käivitamine
 
-Käivita projekti kaustas PowerShellis:
+Programmi avamiseks topeltklõpsa projekti kaustas faili **Käivita Garmin jooksuanalüüs.bat**. Esimesel käivitusel paigaldatakse vajalik SDK lokaalsesse `.venv` keskkonda ja MTP-seadmete lugemiseks vajalik kood `.vendor` kausta; seejärel avaneb rakendus. Kui käivitamisel tekib viga, jääb veateade avatud käsuaknasse.
+
+Soovi korral saab programmi endiselt käivitada PowerShellist:
 
 ```powershell
 .\setup_run_analyzer.ps1
