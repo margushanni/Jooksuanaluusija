@@ -129,3 +129,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** faililugeja eraldab võtme `Authorization: ApiKey ...` päisest või eraldi võtmerealt. Autentimise ja allalaadimise veateadetest eemaldatakse API võti ja bearer-token. Vigase vormingu korral kuvatakse juhis ilma faili sisu paljastamata. Täpsustatud kasutusjuhendit.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** võtmefail võib sisaldada ka päringunäidet; saladusi ei kuvata API veatekstis. Kasutaja peab ekraanipildil nähtavale sattunud API võtme tühistama ja uue looma.
+
+## 2026-12-05 — API impordi edenemine ja 429 korduskatsed
+
+- **Seotud Issue:** [#9 — Näita API impordi edenemist ja korda 429 korral päringut](https://github.com/margushanni/Jooksuanaluusija/issues/9).
+- **Eesmärk:** teha suure API impordi kestus arusaadavaks ning vähendada ajutiste kiiruspiirangute tõttu ebaõnnestunud allalaadimisi.
+- **Muudatused:** allalaadimise olek näitab tegevuste arvu, protsenti, FIT-failide arvu ja läbitud kiiruse põhjal hinnatud järelejäänud aega. FIT-failide analüüsi lisamisel kuvatakse samuti protsent ja ETA. HTTP 429 korral loetakse `retryInSeconds`, oodatakse ja tehakse kuni kolm korduskatset; üksiku tegevuse ebaõnnestumine ei peata ülejäänud importi. Uuendatud juhendit.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** kasutaja näeb allalaadimise ja töötlemise edenemist; ajutist 429 vastust proovitakse piiratud arv kordi uuesti. Reaalne API import vajab kasutaja arvutis kinnitamist.

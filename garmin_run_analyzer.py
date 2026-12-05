@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import io
+import json
 import os
 import queue
 import re
@@ -12,6 +13,7 @@ import shutil
 import statistics
 import sys
 import threading
+import time
 import tkinter as tk
 import zipfile
 from dataclasses import dataclass
@@ -32,6 +34,7 @@ INCOMING_DIR = ROOT / "data" / ".mtp-incoming"
 API_INCOMING_DIR = ROOT / "data" / ".api-incoming"
 TOKEN_CACHE = ROOT / ".garmin-private" / "bearer-token-cache.json"
 DEFAULT_MAX_PACE_S_PER_KM = 5 * 60 + 30
+MAX_RATE_LIMIT_RETRIES = 3
 
 
 @dataclass
@@ -117,6 +120,28 @@ def _redact_secrets(message: str, secrets: list[str]) -> str:
         if secret:
             message = message.replace(secret, "[PEIDETUD]")
     return message
+
+
+def _rate_limit_retry_seconds(error: Exception, retry_number: int) -> int | None:
+    if getattr(error, "status_code", None) != 429:
+        return None
+    try:
+        details = json.loads(getattr(error, "response_text", ""))
+        retry_seconds = float(details.get("retryInSeconds"))
+        return max(1, int(retry_seconds + 0.999))
+    except (AttributeError, TypeError, ValueError, OverflowError, json.JSONDecodeError):
+        return min(60, 2 ** max(0, retry_number - 1))
+
+
+def _format_eta(seconds: float) -> str:
+    total = max(0, int(round(seconds)))
+    if total < 60:
+        return f"{total} s"
+    minutes, remainder = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes} min {remainder} s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes} min"
 
 
 def _activity_items(response: Any) -> list[dict[str, Any]]:
@@ -923,13 +948,45 @@ class RunAnalyzer(tk.Tk):
                     )
                 )
                 stage = "FIT-failide allalaadimine"
+                download_started = time.monotonic()
+
+                def report_download_progress(index: int) -> None:
+                    elapsed = max(time.monotonic() - download_started, 0.1)
+                    percent = index * 100 / activity_count if activity_count else 100
+                    remaining = elapsed * (activity_count - index) / index if index else 0
+                    self._api_import_queue.put(
+                        (
+                            "status",
+                            f"API võti on õige. FIT-allalaadimine: {index}/{activity_count} "
+                            f"({percent:.0f}%) · {len(paths)} faili · "
+                            f"umbes {_format_eta(remaining)} jäänud…",
+                        )
+                    )
+
                 for index, activity in enumerate(activities, start=1):
                     activity_id = activity.get("activityId")
                     if not activity_id:
                         failures.append("Ühel jooksul puudub API vastuses activityId.")
+                        report_download_progress(index)
                         continue
                     try:
-                        archive_bytes = client.download_activity(activity_id)
+                        for retry_number in range(MAX_RATE_LIMIT_RETRIES + 1):
+                            try:
+                                archive_bytes = client.download_activity(activity_id)
+                                break
+                            except Exception as exc:
+                                wait_seconds = _rate_limit_retry_seconds(exc, retry_number + 1)
+                                if wait_seconds is None or retry_number >= MAX_RATE_LIMIT_RETRIES:
+                                    raise
+                                self._api_import_queue.put(
+                                    (
+                                        "status",
+                                        f"Garmini ajutine kiiruspiirang. Ootan {wait_seconds} s "
+                                        f"ja proovin tegevust {index}/{activity_count} uuesti "
+                                        f"(katse {retry_number + 1}/{MAX_RATE_LIMIT_RETRIES})…",
+                                    )
+                                )
+                                time.sleep(wait_seconds)
                         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
                             fit_members = [
                                 member for member in archive.infolist()
@@ -970,15 +1027,7 @@ class RunAnalyzer(tk.Tk):
                                 f"FIT-faili allalaadimine, tegevus {activity_id}: "
                                 f"{_redact_secrets(str(exc), sensitive_values)}"
                             )
-                    if index % 5 == 0 or index == activity_count:
-                        downloaded_files = len(paths)
-                        self._api_import_queue.put(
-                            (
-                                "status",
-                                f"API võti on õige. FIT-failide allalaadimine: {index}/{activity_count} "
-                                f"tegevust; {downloaded_files} faili alla laaditud…",
-                            )
-                        )
+                    report_download_progress(index)
         except Exception as exc:
             failures.append(f"{stage}: {_redact_secrets(str(exc), sensitive_values)}")
         finally:
@@ -1051,6 +1100,7 @@ class RunAnalyzer(tk.Tk):
         if not paths:
             self.status.set("Valitud asukohast FIT-faile ei leitud.")
             return 0, 0, 0, []
+        import_started = time.monotonic()
         added = 0
         skipped = 0
         errors = 0
@@ -1082,8 +1132,14 @@ class RunAnalyzer(tk.Tk):
                 if len(examples) < 3:
                     examples.append(f"{source.name}: {exc}")
             finally:
-                if progress_label and (index % 5 == 0 or index == len(paths)):
-                    self.status.set(f"{progress_label}: {index}/{len(paths)} faili…")
+                if progress_label and (index == 1 or index % 5 == 0 or index == len(paths)):
+                    elapsed = max(time.monotonic() - import_started, 0.1)
+                    percent = index * 100 / len(paths)
+                    remaining = elapsed * (len(paths) - index) / index
+                    self.status.set(
+                        f"{progress_label}: {index}/{len(paths)} faili ({percent:.0f}%) · "
+                        f"umbes {_format_eta(remaining)} jäänud…"
+                    )
                     self.update_idletasks()
         self._refresh()
         self.status.set(
