@@ -89,3 +89,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** lisatud `.bat` käivitusfail, mis käivitab olemasoleva seadistus- ja avamisskripti ning jätab vea korral veateate aknasse nähtavale. Uuendatud README juhendid.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** programmi saab käivitada topeltklõpsuga käivitusfailil; esimene käivitus paigaldab vajadusel sõltuvused.
+
+## 2026-12-05 — RPE ja pulsisageduse mõõdikuvalik
+
+- **Seotud Issue:** [#3 — Lisa RPE ja pulsisageduse mõõdiku valik](https://github.com/margushanni/Jooksuanaluusija/issues/3).
+- **Eesmärk:** lubada valida, kas tempot võrreldakse RPE või pulsisagedusega.
+- **Muudatused:** FIT-ist loetakse sessiooni ning aktiivringide keskmine pulss. Lisatud mõõdiku valik; kõigi jooksude režiim kasutab sessiooni keskmist pulssi ja aktiivlõikude režiim aktiivringide pulssi. Puuduvad või nullpulsid jäetakse välja ning kokkuvõte näitab kasutatud jooksude/lõikude arvu, pulsi- ja tempovahemike tulemusi. Uuendatud juhendid.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** kasutaja saab vahetada RPE ja pulsisageduse analüüsi vahel. Visuaalne kontroll tegemata.

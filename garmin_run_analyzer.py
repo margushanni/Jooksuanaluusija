@@ -44,9 +44,11 @@ class Run:
     sport: str
     self_rpe: float | None
     self_feel: float | None
+    average_heart_rate: float | None
     active_lap_paces: list[float]
     active_lap_distances: list[float]
     active_lap_durations: list[float]
+    active_lap_heart_rates: list[float | None]
 
     @property
     def pace_s_per_km(self) -> float | None:
@@ -66,6 +68,11 @@ def _safe_number(value: Any) -> float | None:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
     return None
+
+
+def _safe_heart_rate(value: Any) -> float | None:
+    heart_rate = _safe_number(value)
+    return heart_rate if heart_rate is not None and heart_rate > 0 else None
 
 
 def _activity_items(response: Any) -> list[dict[str, Any]]:
@@ -132,6 +139,7 @@ def decode_run(path: Path) -> Run | None:
     active_lap_paces: list[float] = []
     active_lap_distances: list[float] = []
     active_lap_durations: list[float] = []
+    active_lap_heart_rates: list[float | None] = []
     for lap in _message_list(messages, "lap"):
         if str(lap.get("intensity") or "").lower() != "active":
             continue
@@ -143,6 +151,7 @@ def decode_run(path: Path) -> Run | None:
             active_lap_paces.append(duration / (distance / 1000))
             active_lap_distances.append(distance)
             active_lap_durations.append(duration)
+            active_lap_heart_rates.append(_safe_heart_rate(lap.get("avg_heart_rate")))
 
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return Run(
@@ -159,9 +168,11 @@ def decode_run(path: Path) -> Run | None:
             else None
         ),
         self_feel=_safe_number(session.get("workout_feel")),
+        average_heart_rate=_safe_heart_rate(session.get("avg_heart_rate")),
         active_lap_paces=active_lap_paces,
         active_lap_distances=active_lap_distances,
         active_lap_durations=active_lap_durations,
+        active_lap_heart_rates=active_lap_heart_rates,
     )
 
 
@@ -172,6 +183,22 @@ def _qualifying_work_laps(
         (pace, distance, duration)
         for pace, distance, duration in zip(
             run.active_lap_paces, run.active_lap_distances, run.active_lap_durations
+        )
+        if (min_pace is None or pace >= min_pace)
+        and (max_pace is None or pace <= max_pace)
+    ]
+
+
+def _qualifying_work_laps_with_heart_rate(
+    run: Run, min_pace: float | None = None, max_pace: float | None = DEFAULT_MAX_PACE_S_PER_KM
+) -> list[tuple[float, float, float, float | None]]:
+    return [
+        (pace, distance, duration, heart_rate)
+        for pace, distance, duration, heart_rate in zip(
+            run.active_lap_paces,
+            run.active_lap_distances,
+            run.active_lap_durations,
+            run.active_lap_heart_rates,
         )
         if (min_pace is None or pace >= min_pace)
         and (max_pace is None or pace <= max_pace)
@@ -293,6 +320,7 @@ class RunAnalyzer(tk.Tk):
         self.min_pace_var = tk.StringVar(value="")
         self.max_pace_var = tk.StringVar(value="5:30")
         self.run_filter_var = tk.StringVar(value="Kõik jooksud")
+        self.metric_var = tk.StringVar(value="RPE")
         self._date_defaults_set = False
         self._local_load_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._build_ui()
@@ -306,7 +334,7 @@ class RunAnalyzer(tk.Tk):
         ttk.Label(outer, text="Garmini jooksuanalüüs", font=("Segoe UI", 18, "bold")).pack(anchor="w")
         ttk.Label(
             outer,
-            text="RPE-tempovõrdluses saab valida FIT-is aktiivseks märgitud lõikude tempovahemiku; soojendus ja taastumine jäetakse välja.",
+            text="Tempot saab analüüsida RPE või pulsisageduse järgi. Aktiivlõikude režiimis jäetakse soojendus ja taastumine välja.",
             wraplength=940,
         ).pack(anchor="w", pady=(4, 12))
 
@@ -349,6 +377,19 @@ class RunAnalyzer(tk.Tk):
         )
         self.run_filter_choice.pack(side="left")
         self.run_filter_choice.bind("<<ComboboxSelected>>", lambda _event: self._refresh())
+
+        metric_filter = ttk.Frame(outer)
+        metric_filter.pack(fill="x", pady=(0, 8))
+        ttk.Label(metric_filter, text="Pingutuse mõõdik:").pack(side="left", padx=(0, 8))
+        self.metric_choice = ttk.Combobox(
+            metric_filter,
+            textvariable=self.metric_var,
+            values=("RPE", "Pulsisagedus"),
+            state="readonly",
+            width=18,
+        )
+        self.metric_choice.pack(side="left")
+        self.metric_choice.bind("<<ComboboxSelected>>", lambda _event: self._refresh())
 
         pace_filter = ttk.Frame(outer)
         pace_filter.pack(fill="x", pady=(0, 8))
@@ -1007,14 +1048,17 @@ class RunAnalyzer(tk.Tk):
                     f"{run.ascent_m:.0f} m" if run.ascent_m is not None else "—",
                 ),
             )
-        self._update_summary(ordered, min_pace, max_pace)
+        self._update_summary(ordered, min_pace, max_pace, self.metric_var.get())
 
-    def _update_summary(self, runs: list[Run], min_pace: float | None, max_pace: float | None) -> None:
+    def _update_summary(
+        self, runs: list[Run], min_pace: float | None, max_pace: float | None, metric: str
+    ) -> None:
         active_only = self.run_filter_var.get() == "Ainult aktiivlõikudega"
         total_km = sum(run.distance_m for run in runs) / 1000
         total_hours = sum(run.duration_s for run in runs) / 3600
         lines = [f"Kokku: {len(runs)} jooksu · {total_km:.1f} km · {total_hours:.1f} tundi"]
         lines.append(f"Jooksufilter: {self.run_filter_var.get()}")
+        lines.append(f"Pingutuse mõõdik: {metric}")
         lines.append(
             "Tempovahemik rakendub aktiivlõikudele."
             if active_only
@@ -1022,29 +1066,37 @@ class RunAnalyzer(tk.Tk):
         )
         if not runs:
             lines.append("Valitud filtritele vastavaid jookse ei leidu.")
-        rated = [run for run in runs if run.self_rpe is not None or run.self_feel is not None]
-        unmarked = len(runs) - len(rated)
-        lines.append(f"FIT-enesehinnang olemas: {len(rated)} jooksu · hinnang märkimata: {unmarked} jooksu")
+
+        if metric == "Pulsisagedus":
+            self._append_heart_rate_summary(lines, runs, min_pace, max_pace, active_only)
+        else:
+            self._append_rpe_summary(lines, runs, min_pace, max_pace, active_only)
+
+        self.summary.configure(state="normal")
+        self.summary.delete("1.0", "end")
+        self.summary.insert("1.0", "\n".join(lines))
+        self.summary.configure(state="disabled")
+
+    def _append_rpe_summary(
+        self, lines: list[str], runs: list[Run], min_pace: float | None, max_pace: float | None, active_only: bool
+    ) -> None:
         runs_with_rpe = [run for run in runs if run.self_rpe is not None]
         pace_range = _format_pace_range(min_pace, max_pace)
         work_laps = (
-            {
-                run.key: _qualifying_work_laps(run, min_pace, max_pace)
-                for run in runs_with_rpe
-            }
-            if active_only
-            else {}
+            {run.key: _qualifying_work_laps(run, min_pace, max_pace) for run in runs_with_rpe}
+            if active_only else {}
         )
+        used_runs = (
+            [run for run in runs_with_rpe if work_laps[run.key]]
+            if active_only else runs_with_rpe
+        )
+        lines.append(f"RPE olemas: {len(runs_with_rpe)}/{len(runs)} jooksul; kokkuvõttes kasutatud {len(used_runs)}.")
         if active_only:
-            runs_with_selected_laps = [run for run in runs_with_rpe if work_laps[run.key]]
-            lines.append(
-                f"Lõiguanalüüs ({pace_range}): {len(runs_with_selected_laps)}/{len(runs_with_rpe)} "
-                "RPE-ga jooksus on valitud vahemikku jäävaid aktiivlõike."
-            )
             lines.append(f"RPE järgi · aktiivlõikude kaalutud keskmine tempo ({pace_range}):")
         else:
             lines.append(f"RPE järgi · kogu jooksu keskmine tempo ({pace_range}):")
-        rpe_values = sorted({run.self_rpe for run in runs if run.self_rpe is not None})
+
+        rpe_values = sorted({run.self_rpe for run in runs_with_rpe})
         for rpe in rpe_values:
             group = [run for run in runs if run.self_rpe == rpe]
             if active_only:
@@ -1064,12 +1116,14 @@ class RunAnalyzer(tk.Tk):
                 distances = [run.distance_m for run in selected]
                 detail_label = "jooks"
             pace_text = f"{_format_pace(statistics.median(paces))}/km" if paces else "—"
-            lines.append(
-                f"  RPE {rpe:g}/10: {len(group):>3} jooksu · arvestatud {len(paces):>3} · "
-                f"mediaantempo {pace_text} · {detail_label} mediaan "
-                f"{statistics.median(durations) / 60:.0f} min / {statistics.median(distances) / 1000:.1f} km"
-                if paces else f"  RPE {rpe:g}/10: {len(group):>3} jooksu · sobiva tempoga andmeid pole"
-            )
+            if paces:
+                lines.append(
+                    f"  RPE {rpe:g}/10: {len(paces):>3} jooksu · mediaantempo {pace_text} · "
+                    f"{detail_label} mediaan {statistics.median(durations) / 60:.0f} min / "
+                    f"{statistics.median(distances) / 1000:.1f} km"
+                )
+            else:
+                lines.append(f"  RPE {rpe:g}/10: sobiva tempoga andmeid pole")
 
         pace_bins: dict[int, dict[str, list[tuple[float, float, float]]]] = {}
         run_by_key = {run.key: run for run in runs_with_rpe}
@@ -1085,26 +1139,26 @@ class RunAnalyzer(tk.Tk):
                 lower = int(pace // 15) * 15
                 pace_bins.setdefault(lower, {}).setdefault(run.key, []).append((pace, distance, duration))
         lines.append(
-            "Lõikude tempo kaupa · 15-sekundilised vahemikud (n = eri treeningud):"
-            if active_only
-            else "Jooksu keskmise tempo kaupa · 15-sekundilised vahemikud (n = treeningud):"
+            "Lõikude tempo kaupa · 15-sekundilised vahemikud:"
+            if active_only else "Jooksu keskmise tempo kaupa · 15-sekundilised vahemikud:"
         )
         for lower, grouped_runs in sorted(pace_bins.items()):
             rpes = [run_by_key[key].self_rpe for key in grouped_runs]
             workouts = len(grouped_runs)
             segments = sum(len(values) for values in grouped_runs.values())
-            minutes = [sum(lap[2] for lap in laps) / 60 for laps in grouped_runs.values()]
-            distance_km = [sum(lap[1] for lap in laps) / 1000 for laps in grouped_runs.values()]
+            minutes = [sum(sample[2] for sample in samples) / 60 for samples in grouped_runs.values()]
+            distance_km = [sum(sample[1] for sample in samples) / 1000 for samples in grouped_runs.values()]
             label = f"{_format_pace(lower)}–{_format_pace(lower + 15)}/km"
             count_label = f"{workouts} treeningut / {segments} lõiku" if active_only else f"{workouts} jooksu"
             lines.append(
-                f"  {label}: RPE {statistics.median(rpes):g} · {count_label} · "
-                f"mediaan {statistics.median(minutes):g} min, {statistics.median(distance_km):g} km selles vahemikus"
+                f"  {label}: mediaan-RPE {statistics.median(rpes):g} · {count_label} · "
+                f"mediaan {statistics.median(minutes):g} min / {statistics.median(distance_km):g} km"
             )
+
         feel_values = [run.self_feel for run in runs if run.self_feel is not None]
         if feel_values:
-            feel_pace_label = "töölõikude tempo" if active_only else "kogu jooksu keskmine tempo"
-            lines.append(f"RPE ja {feel_pace_label} enesetunde järgi (workout_feel: 0 kehv – 100 hea):")
+            pace_label = "töölõikude" if active_only else "jooksu keskmise"
+            lines.append(f"Enesetunne ja {pace_label} tempo järgi:")
             for feel in sorted(set(feel_values)):
                 group = [run for run in runs if run.self_feel == feel]
                 rpes = [run.self_rpe for run in group if run.self_rpe is not None]
@@ -1118,14 +1172,78 @@ class RunAnalyzer(tk.Tk):
                     paces = [run.pace_s_per_km for run in group if run.pace_s_per_km is not None]
                 rpe_text = f"{statistics.median(rpes):g}/10" if rpes else "—"
                 pace_text = f"{_format_pace(statistics.mean(paces))}/km" if paces else "—"
-                pace_name = "keskmine töötempo" if active_only else "keskmine jooksutempo"
                 lines.append(
-                    f"  tunne {feel:g}/100: {len(group):>3} jooksu · mediaan-RPE {rpe_text} · {pace_name} {pace_text}"
+                    f"  tunne {feel:g}/100: {len(group):>3} jooksu · mediaan-RPE {rpe_text} · tempo {pace_text}"
                 )
-        self.summary.configure(state="normal")
-        self.summary.delete("1.0", "end")
-        self.summary.insert("1.0", "\n".join(lines))
-        self.summary.configure(state="disabled")
+
+    def _append_heart_rate_summary(
+        self, lines: list[str], runs: list[Run], min_pace: float | None, max_pace: float | None,
+        active_only: bool,
+    ) -> None:
+        samples: list[tuple[str, float, float, float, float]] = []
+        candidate_runs = (
+            [run for run in runs if _qualifying_work_laps(run, min_pace, max_pace)]
+            if active_only else runs
+        )
+        for run in candidate_runs:
+            if active_only:
+                for pace, distance, duration, heart_rate in _qualifying_work_laps_with_heart_rate(
+                    run, min_pace, max_pace
+                ):
+                    if heart_rate is not None:
+                        samples.append((run.key, pace, distance, duration, heart_rate))
+            elif run.average_heart_rate is not None and run.pace_s_per_km is not None:
+                samples.append(
+                    (run.key, run.pace_s_per_km, run.distance_m, run.duration_s, run.average_heart_rate)
+                )
+
+        measured_run_keys = {sample[0] for sample in samples}
+        if active_only:
+            lap_count = len(samples)
+            lines.append(
+                f"Keskmine pulss olemas {len(measured_run_keys)}/{len(candidate_runs)} aktiivlõikudega jooksul "
+                f"({lap_count} valitud lõiku kasutusel). Puuduvad pulsinäidud jäetakse välja."
+            )
+            observation_label = "aktiivlõigu"
+        else:
+            lines.append(
+                f"Keskmine pulss olemas {len(measured_run_keys)}/{len(runs)} jooksul. "
+                "Puuduvad pulsinäidud jäetakse välja."
+            )
+            observation_label = "jooksu"
+
+        if not samples:
+            lines.append("Valitud vahemikus ei ole analüüsiks vajalikke pulsiväärtusi.")
+            return
+
+        lines.append("Pulsivahemike järgi · 5 lööki/min rühmad:")
+        pulse_bins: dict[int, list[tuple[str, float, float, float, float]]] = {}
+        for sample in samples:
+            lower = int(sample[4] // 5) * 5
+            pulse_bins.setdefault(lower, []).append(sample)
+        for lower, grouped in sorted(pulse_bins.items()):
+            pace_text = _format_pace(statistics.median(sample[1] for sample in grouped))
+            workouts = len({sample[0] for sample in grouped})
+            duration_text = statistics.median(sample[3] for sample in grouped) / 60
+            distance_text = statistics.median(sample[2] for sample in grouped) / 1000
+            lines.append(
+                f"  {lower}–{lower + 4} bpm: mediaantempo {pace_text}/km · {workouts} jooksu / "
+                f"{len(grouped)} {observation_label} · mediaan {duration_text:g} min / {distance_text:g} km"
+            )
+
+        lines.append("Tempovahemike järgi · 15-sekundilised rühmad:")
+        pace_bins: dict[int, list[tuple[str, float, float, float, float]]] = {}
+        for sample in samples:
+            lower = int(sample[1] // 15) * 15
+            pace_bins.setdefault(lower, []).append(sample)
+        for lower, grouped in sorted(pace_bins.items()):
+            pulse_text = statistics.median(sample[4] for sample in grouped)
+            workouts = len({sample[0] for sample in grouped})
+            label = f"{_format_pace(lower)}–{_format_pace(lower + 15)}/km"
+            lines.append(
+                f"  {label}: mediaanpulss {pulse_text:g} bpm · {workouts} jooksu / "
+                f"{len(grouped)} {observation_label}"
+            )
 
 
 def _format_self_rating(run: Run) -> str:
