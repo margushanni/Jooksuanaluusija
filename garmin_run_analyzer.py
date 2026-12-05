@@ -481,6 +481,17 @@ class RunAnalyzer(tk.Tk):
         self.load_status = tk.StringVar(value="")
         ttk.Label(outer, textvariable=self.load_status, foreground="#555", wraplength=950).pack(anchor="w")
 
+        self.api_progress_frame = ttk.Frame(outer)
+        self.api_progress = ttk.Progressbar(self.api_progress_frame, mode="determinate", maximum=1)
+        self.api_progress.pack(fill="x", pady=(3, 2))
+        self.api_progress_status = tk.StringVar(value="")
+        ttk.Label(
+            self.api_progress_frame,
+            textvariable=self.api_progress_status,
+            foreground="#333",
+            wraplength=950,
+        ).pack(anchor="w")
+
         columns = (
             "date", "self_rating", "distance", "duration", "active_laps",
             "work_pace", "work_time", "work_distance", "ascent",
@@ -875,6 +886,10 @@ class RunAnalyzer(tk.Tk):
     def _start_api_import(self, api_key: str, start_date: str, end_date: str) -> None:
         self.api_button.configure(state="disabled")
         self.status.set(f"Kontrollin API võtit ning ühendan Garmin Connectiga: {start_date} kuni {end_date}…")
+        self.api_progress_frame.pack(fill="x", before=self.table)
+        self.api_progress.configure(mode="indeterminate")
+        self.api_progress.start(12)
+        self.api_progress_status.set("Kontrollin API võtit ja otsin tegevusi…")
         self.update_idletasks()
         self._api_import_running = True
         self.after(100, self._process_api_import_queue)
@@ -891,6 +906,13 @@ class RunAnalyzer(tk.Tk):
                 break
             if kind == "status":
                 self.status.set(payload)
+                if self.api_progress_frame.winfo_manager():
+                    self.api_progress_status.set(payload)
+                self.update_idletasks()
+            elif kind == "progress":
+                stage, done, total, eta, detail = payload
+                self._update_api_progress(stage, done, total, eta, detail)
+                self.status.set(self.api_progress_status.get())
                 self.update_idletasks()
             elif kind == "done":
                 self._api_import_running = False
@@ -898,6 +920,24 @@ class RunAnalyzer(tk.Tk):
                 return
         if self._api_import_running:
             self.after(100, self._process_api_import_queue)
+
+    def _update_api_progress(
+        self, stage: str, done: int, total: int, eta: str, detail: str = ""
+    ) -> None:
+        if not self.api_progress_frame.winfo_manager():
+            self.api_progress_frame.pack(fill="x", before=self.table)
+        if str(self.api_progress.cget("mode")) == "indeterminate":
+            self.api_progress.stop()
+            self.api_progress.configure(mode="determinate")
+        maximum = max(total, 1)
+        percent = min(100, done * 100 / maximum)
+        self.api_progress.configure(maximum=maximum, value=min(done, maximum))
+        detail_text = f" · {detail}" if detail else ""
+        eta_text = f" · umbes {eta} jäänud" if eta else ""
+        self.api_progress_status.set(
+            f"{stage}: {done}/{total} ({percent:.0f}%){detail_text}{eta_text}"
+        )
+        self.update_idletasks()
 
     def _download_api_files(self, api_key: str, start_date: str, end_date: str) -> None:
         paths: list[Path] = []
@@ -952,14 +992,17 @@ class RunAnalyzer(tk.Tk):
 
                 def report_download_progress(index: int) -> None:
                     elapsed = max(time.monotonic() - download_started, 0.1)
-                    percent = index * 100 / activity_count if activity_count else 100
                     remaining = elapsed * (activity_count - index) / index if index else 0
                     self._api_import_queue.put(
                         (
-                            "status",
-                            f"API võti on õige. FIT-allalaadimine: {index}/{activity_count} "
-                            f"({percent:.0f}%) · {len(paths)} faili · "
-                            f"umbes {_format_eta(remaining)} jäänud…",
+                            "progress",
+                            (
+                                "FIT-failide allalaadimine",
+                                index,
+                                activity_count,
+                                _format_eta(remaining),
+                                f"{len(paths)} FIT-faili alla laaditud",
+                            ),
                         )
                     )
 
@@ -994,6 +1037,7 @@ class RunAnalyzer(tk.Tk):
                             ]
                             if not fit_members:
                                 failures.append(f"Tegevuse {activity_id} ZIP-is puudub FIT-fail.")
+                                report_download_progress(index)
                                 continue
                             for member_index, member in enumerate(fit_members, start=1):
                                 member_name = PurePosixPath(member.filename.replace("\\", "/")).name
@@ -1056,6 +1100,9 @@ class RunAnalyzer(tk.Tk):
             self.start_date_var.set(start_date)
             self.end_date_var.set(end_date)
             self.status.set(f"FIT-failid on alla laaditud ({len(paths)}). Lisan neid analüüsi…")
+            self._update_api_progress(
+                "FIT-failide analüüsi lisamine", 0, len(paths), "", "alustan"
+            )
             self.update_idletasks()
             added, skipped, errors, examples = self._import_files(
                 paths, progress_label="Lisan FIT-faile analüüsi", show_warning=False
@@ -1072,6 +1119,13 @@ class RunAnalyzer(tk.Tk):
             f"{added} jooksu lisatud, {skipped} vahele jäetud, "
             f"{len(failures)} API/allalaadimisviga ja {errors} FIT-lugemisviga."
         )
+        if self.api_progress_frame.winfo_manager():
+            self.api_progress.stop()
+            self.api_progress.configure(mode="determinate", maximum=1, value=1)
+            self.api_progress_status.set(
+                f"API import lõpetatud · {len(paths)} FIT-faili · "
+                f"{added} jooksu lisatud · {len(failures) + errors} viga"
+            )
         self.api_button.configure(state="normal")
         if failures or errors:
             detail_parts = [self.status.get()]
@@ -1134,13 +1188,15 @@ class RunAnalyzer(tk.Tk):
             finally:
                 if progress_label and (index == 1 or index % 5 == 0 or index == len(paths)):
                     elapsed = max(time.monotonic() - import_started, 0.1)
-                    percent = index * 100 / len(paths)
                     remaining = elapsed * (len(paths) - index) / index
-                    self.status.set(
-                        f"{progress_label}: {index}/{len(paths)} faili ({percent:.0f}%) · "
-                        f"umbes {_format_eta(remaining)} jäänud…"
+                    self._update_api_progress(
+                        progress_label,
+                        index,
+                        len(paths),
+                        _format_eta(remaining),
+                        f"{index} faili töödeldud",
                     )
-                    self.update_idletasks()
+                    self.status.set(self.api_progress_status.get())
         self._refresh()
         self.status.set(
             f"Leitud {len(paths)} FIT-faili; lisatud jooksuna {added}; "

@@ -137,3 +137,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** allalaadimise olek näitab tegevuste arvu, protsenti, FIT-failide arvu ja läbitud kiiruse põhjal hinnatud järelejäänud aega. FIT-failide analüüsi lisamisel kuvatakse samuti protsent ja ETA. HTTP 429 korral loetakse `retryInSeconds`, oodatakse ja tehakse kuni kolm korduskatset; üksiku tegevuse ebaõnnestumine ei peata ülejäänud importi. Uuendatud juhendit.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** kasutaja näeb allalaadimise ja töötlemise edenemist; ajutist 429 vastust proovitakse piiratud arv kordi uuesti. Reaalne API import vajab kasutaja arvutis kinnitamist.
+
+## 2026-12-05 — API FIT-impordi nähtav progressiriba
+
+- **Seotud Issue:** [#9 — Näita API impordi edenemist ja korda 429 korral päringut](https://github.com/margushanni/Jooksuanaluusija/issues/9) (uuesti avatud).
+- **Eesmärk:** muuta FIT-failide allalaadimise ja analüüsi lisamise edenemine kasutajaliideses selgelt nähtavaks.
+- **Muudatused:** lisatud API impordi eraldi progressiriba ja faasitekst; allalaadimise ajal liigub riba töödeldud tegevuste järgi ning FIT-failide lisamisel töödeldud failide järgi. Mõlemas faasis kuvatakse protsent, failide arv ja ETA; lõpus näidatakse lõpetatud importi ning vigade arvu.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** importimise edenemine ei sõltu enam ainult alumise olekuriba tekstist. Vajab visuaalset kontrolli kasutaja arvutis.

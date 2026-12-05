@@ -23,7 +23,7 @@ Esimesel käivitamisel paigaldatakse vajalik SDK lokaalsesse `.venv` keskkonda n
 3. Vajuta **Jätka API võtmega…** ja sisesta Garmin Personal API võti avanevasse peidetud sisestusaknasse või vajuta **Vali võtmefail…**. Võtmefail võib sisaldada võtit eraldi real või `Authorization: ApiKey ...` päises (näiteks API teenuse `curl` näites). Võtit ega faili ei salvestata ega kopeerita programmi andmekausta.
 4. Programm otsib valitud ajavahemiku jooksud, laeb nende FIT-failid alla ja lisab jooksud lokaalsesse analüüsi. Pärast importi seatakse analüüsi kuupäevavahemik imporditud perioodile.
 
-Importimise ajal näitab olekuriba töödeldud tegevuste arvu, protsenti ja ligikaudset järelejäänud aega nii FIT-failide allalaadimisel kui analüüsi lisamisel. Garmin API ajutise HTTP 429 kiiruspiirangu korral ootab programm vastuses antud aja ja proovib päringut piiratud arv kordi uuesti. Lõpus kuvatakse õnnestumise kokkuvõte. Kui võtme kontroll, allalaadimine või FIT-faili lugemine ebaõnnestub, näidatakse vea etappi ja kirjeldust.
+Importimise ajal kuvatakse eraldi progressiriba ning tegevuste arv, protsent ja ligikaudne järelejäänud aeg nii FIT-failide allalaadimisel kui analüüsi lisamisel. Garmin API ajutise HTTP 429 kiiruspiirangu korral ootab programm vastuses antud aja ja proovib päringut piiratud arv kordi uuesti. Lõpus kuvatakse õnnestumise kokkuvõte. Kui võtme kontroll, allalaadimine või FIT-faili lugemine ebaõnnestub, näidatakse vea etappi ja kirjeldust.
 
 Import võib sõltuvalt jooksude arvust aega võtta. Sama FIT-faili kordusimport jäetakse vahele. Lühiajaline API bearer-token jääb lokaalselt faili `.garmin-private\bearer-token-cache.json`; treeningute FIT-failid asuvad kaustas `data\fit`.
 
