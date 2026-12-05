@@ -121,3 +121,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** peidetud võtmeaknas saab nüüd valida UTF-8 tekstifaili või jätkata võtme käsitsi sisestamist. Tühi või loetamatu fail annab veateate; faili sisu ei näidata ega salvestata. Uuendatud käivitusjuhendit.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** API võtme saab importimisel tekstifailist laadida. Visuaalne kontroll tegemata.
+
+## 2026-12-05 — API võtmefaili päringunäite tugi ja saladuste peitmine
+
+- **Seotud Issue:** [#8 — Luba valida Garmin API võtmefail importimise aknas](https://github.com/margushanni/Jooksuanaluusija/issues/8) (uuesti avatud).
+- **Eesmärk:** lubada kasutada võtmefaili, mis sisaldab API võtme kõrval ka `curl` päringu näidet, ning vältida võtme sattumist veateatesse.
+- **Muudatused:** faililugeja eraldab võtme `Authorization: ApiKey ...` päisest või eraldi võtmerealt. Autentimise ja allalaadimise veateadetest eemaldatakse API võti ja bearer-token. Vigase vormingu korral kuvatakse juhis ilma faili sisu paljastamata. Täpsustatud kasutusjuhendit.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** võtmefail võib sisaldada ka päringunäidet; saladusi ei kuvata API veatekstis. Kasutaja peab ekraanipildil nähtavale sattunud API võtme tühistama ja uue looma.

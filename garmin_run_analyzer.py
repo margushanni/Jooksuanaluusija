@@ -7,6 +7,7 @@ import hashlib
 import io
 import os
 import queue
+import re
 import shutil
 import statistics
 import sys
@@ -91,6 +92,31 @@ def _fit_storage_path(digest: str, source_name: str) -> Path:
 def _zip_member_mtime(member: zipfile.ZipInfo) -> float:
     """Return the ZIP member's local modification time as a filesystem timestamp."""
     return datetime(*member.date_time).timestamp()
+
+
+def _extract_api_key(file_contents: str) -> str:
+    contents = file_contents.lstrip("\ufeff")
+    token_pattern = r"([A-Za-z0-9._~+/=-]+)"
+    patterns = (
+        rf"(?i)authorization\s*:\s*apikey\s+['\"]?{token_pattern}",
+        rf"(?im)^\s*(?:api[_ -]?key|apikey)\s*[:=]\s*['\"]?{token_pattern}",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, contents)
+        if match:
+            return match.group(1).strip()
+
+    first_line = next((line.strip() for line in contents.splitlines() if line.strip()), "")
+    if re.fullmatch(token_pattern, first_line):
+        return first_line
+    raise ValueError("Failist ei leitud API võtit. Lisa võtmefaili võti eraldi reale või Authorization-päisesse.")
+
+
+def _redact_secrets(message: str, secrets: list[str]) -> str:
+    for secret in secrets:
+        if secret:
+            message = message.replace(secret, "[PEIDETUD]")
+    return message
 
 
 def _activity_items(response: Any) -> list[dict[str, Any]]:
@@ -777,9 +803,11 @@ class RunAnalyzer(tk.Tk):
             )
             if not selected:
                 return
+            api_key_var.set("")
+            source_status.set("")
             try:
-                api_key = Path(selected).read_text(encoding="utf-8-sig").strip()
-            except (OSError, UnicodeError) as exc:
+                api_key = _extract_api_key(Path(selected).read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError, ValueError) as exc:
                 messagebox.showerror(
                     "API võtmefaili ei saanud lugeda",
                     f"Valitud faili lugemine ebaõnnestus: {exc}",
@@ -849,6 +877,7 @@ class RunAnalyzer(tk.Tk):
     def _download_api_files(self, api_key: str, start_date: str, end_date: str) -> None:
         paths: list[Path] = []
         failures: list[str] = []
+        sensitive_values = [api_key]
         activity_count = 0
         api_key_valid = False
         stage = "Garmin API kliendi laadimine"
@@ -859,6 +888,7 @@ class RunAnalyzer(tk.Tk):
             stage = "API võtme kontroll"
             with PersonalApiAuthenticator(bearer_token_cache_file=TOKEN_CACHE) as auth:
                 token = auth.obtain_token(api_key)
+            sensitive_values.append(token.access_token)
             api_key_valid = True
             self._api_import_queue.put(
                 ("status", "API võti on õige. Otsin valitud ajavahemiku jooksutreeninguid…")
@@ -936,7 +966,10 @@ class RunAnalyzer(tk.Tk):
                                         )
                     except Exception as exc:
                         if len(failures) < 8:
-                            failures.append(f"FIT-faili allalaadimine, tegevus {activity_id}: {exc}")
+                            failures.append(
+                                f"FIT-faili allalaadimine, tegevus {activity_id}: "
+                                f"{_redact_secrets(str(exc), sensitive_values)}"
+                            )
                     if index % 5 == 0 or index == activity_count:
                         downloaded_files = len(paths)
                         self._api_import_queue.put(
@@ -947,7 +980,7 @@ class RunAnalyzer(tk.Tk):
                             )
                         )
         except Exception as exc:
-            failures.append(f"{stage}: {exc}")
+            failures.append(f"{stage}: {_redact_secrets(str(exc), sensitive_values)}")
         finally:
             try:
                 del api_key
