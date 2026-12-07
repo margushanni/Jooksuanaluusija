@@ -23,7 +23,7 @@ Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connec
 3. Impordib kasutaja valitud kuupäevavahemiku jooksude FIT-failid Garmin Connect Personal API kaudu ning jätab korduvad failid vahele.
 4. Loeb FIT-failist treeningu RPE ja enesetunde; puuduva hinnangu märgib „Hinnang - märkimata”.
 5. Kuvab jooksude kuupäeva, distantsi, kestuse ja enesehinnangu ning võimaldab valida analüüsitava kuupäevavahemiku kalendrivaates.
-6. Eristab FIT-failis aktiivseks märgitud töölõigud soojendusest ja taastumisest ning laseb valida analüüsitavate lõikude tempovahemiku (vaikimisi kuni 5:30/km).
+6. Eristab FIT-failis aktiivseks märgitud töölõigud soojendusest ja taastumisest ning laseb valida analüüsitavate lõikude tempovahemiku; vaikimisi tempopiiranguid ei rakendata.
 7. Arvutab aktiivlõikude režiimis valitud lõikude kaalutud töötempo ning võrdleb seda RPE ja aktiivse töö kestuse või distantsiga; kõigi jooksude režiimis analüüsib jooksu keskmist tempot.
 8. Võimaldab analüüsida kõiki jookse või ainult aktiivlõikudega jookse; esimesel juhul filtreeritakse kogu jooksu keskmise tempo, teisel juhul aktiivlõikude tempo järgi.
 9. Võimaldab valida tempo võrdlemiseks RPE, pulsisageduse või Poweri; puuduvad mõõdiku väärtused jäetakse kokkuvõttest välja ning kasutatud treeningute arv kuvatakse.
@@ -55,7 +55,7 @@ Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connec
 - Korduv import ei lisa sama treeningut teist korda ning isiklikud FIT-failid ja tokenivahemälu ei lähe GitHubi.
 - Tabelis kuvatakse treeningu põhiandmed ja FIT-is olevad RPE/enesetunde hinnangud; puuduva hinnangu puhul kuvatakse „Hinnang - märkimata”.
 - Kõigi jooksude režiimis võrdleb tempovahemik kogu jooksu keskmist tempot; aktiivlõikude režiimis võrdleb see FIT-i aktiivlõikude tempoid. Filtrile mittevastavad jooksud jäetakse tabelist ja kokkuvõttest välja.
-- RPE-tempo kokkuvõte kasutab aktiivlõikude režiimis valitud tempovahemikku jäävaid lõike ning jätab soojendus- ja taastelõigud välja; vaikimisi on ülempiir 5:30/km.
+- RPE-tempo kokkuvõte kasutab aktiivlõikude režiimis valitud tempovahemikku jäävaid lõike ning jätab soojendus- ja taastelõigud välja; tühjade tempoväljade korral kasutatakse kõiki aktiivlõike.
 - Töötempo arvutus arvestab aktiivlõikude koguaega ja kogudistantsi ning kokkuvõttes saab võrrelda tulemusi ka töö kestuse ja distantsi järgi.
 - Kasutaja saab valida algus- ja lõppkuupäeva kalendrivaates ning tulemused uuenevad vastavalt valikule.
 - Kasutaja saab valida kõik jooksud või ainult aktiivlõikudega jooksud; tempovahemik filtreerib esimesel juhul kogu jooksu keskmist ja teisel juhul aktiivlõikude tempot.

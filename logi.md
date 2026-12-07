@@ -185,3 +185,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** FIT-sessioonist ja aktiivsetest ringidest loetakse `avg_power`; mõõdikute loendisse lisati Power ning kokkuvõttesse 25 W ja tempovahemike analüüs. Arenguvaates on RPE, pulsi ja Poweri eraldi vahekaardid. Uued võimsusväljad salvestatakse vahemällu; vanad vahemälukirjed, kus Power puudub, dekodeeritakse käivitamisel uuesti. Uuendatud projektiplaani ja kasutusjuhendit.
 - **Kontroll:** `git diff --check` ja Python-faili süntaksikontroll läbisid. Rakendust ning FIT-andmetega analüüsi ei käivitatud.
 - **Tulemus:** Poweri saab valida analüüsimõõdikuks ning perioodigraafikult saab vaadata selle seost tempoga; nähtav tulemus sõltub sellest, kas FIT sisaldab võimsusandmeid.
+
+## 2026-12-07 — API ja tempofiltri vaikeväärtuste eemaldamine
+
+- **Seotud Issue:** [#14 — Eemalda API 2025 ja tempopiiri 5:30 vaikimisi](https://github.com/margushanni/Jooksuanaluusija/issues/14).
+- **Eesmärk:** jätta API impordiperiood ja analüüsitav tempovahemik kasutaja valida, eelseadistamata 2025. aastat või 5:30/km ülempiiri.
+- **Muudatused:** API impordi algus- ja lõppkuupäeva väljad avanevad tühjalt. Analüüsi tempo mõlemad piirid avanevad tühjalt ning aktiivlõikude abifunktsioonid ei rakenda vaikimisi aeglaseimat tempot. Täpsustatud README-sid.
+- **Kontroll:** `git diff --check` ja Python-faili süntaksikontroll läbisid. Rakendust ega teste ei käivitatud.
+- **Tulemus:** API impordiks tuleb kuupäevad kalendrist valida või sisestada; tühja tempofiltri korral analüüsitakse kõiki sobivaid aktiivlõike.

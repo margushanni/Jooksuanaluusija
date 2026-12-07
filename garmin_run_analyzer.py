@@ -36,7 +36,6 @@ TOKEN_CACHE = ROOT / ".garmin-private" / "bearer-token-cache.json"
 RUN_CACHE = ROOT / ".garmin-private" / "run-analysis-cache.json"
 RUN_CACHE_VERSION = 1
 RUN_CACHE_LOCK = threading.Lock()
-DEFAULT_MAX_PACE_S_PER_KM = 5 * 60 + 30
 MAX_RATE_LIMIT_RETRIES = 3
 
 
@@ -383,7 +382,7 @@ def decode_run(path: Path) -> Run | None:
 
 
 def _qualifying_work_laps(
-    run: Run, min_pace: float | None = None, max_pace: float | None = DEFAULT_MAX_PACE_S_PER_KM
+    run: Run, min_pace: float | None = None, max_pace: float | None = None
 ) -> list[tuple[float, float, float]]:
     return [
         (pace, distance, duration)
@@ -396,7 +395,7 @@ def _qualifying_work_laps(
 
 
 def _qualifying_work_laps_with_heart_rate(
-    run: Run, min_pace: float | None = None, max_pace: float | None = DEFAULT_MAX_PACE_S_PER_KM
+    run: Run, min_pace: float | None = None, max_pace: float | None = None
 ) -> list[tuple[float, float, float, float | None]]:
     return [
         (pace, distance, duration, heart_rate)
@@ -412,7 +411,7 @@ def _qualifying_work_laps_with_heart_rate(
 
 
 def _qualifying_work_laps_with_power(
-    run: Run, min_pace: float | None = None, max_pace: float | None = DEFAULT_MAX_PACE_S_PER_KM
+    run: Run, min_pace: float | None = None, max_pace: float | None = None
 ) -> list[tuple[float, float, float, float | None]]:
     return [
         (pace, distance, duration, power)
@@ -540,7 +539,7 @@ class RunAnalyzer(tk.Tk):
         self.start_date_var = tk.StringVar(value="")
         self.end_date_var = tk.StringVar(value="")
         self.min_pace_var = tk.StringVar(value="")
-        self.max_pace_var = tk.StringVar(value="5:30")
+        self.max_pace_var = tk.StringVar(value="")
         self.run_filter_var = tk.StringVar(value="Kõik jooksud")
         self.metric_var = tk.StringVar(value="RPE")
         self._date_defaults_set = False
@@ -987,8 +986,8 @@ class RunAnalyzer(tk.Tk):
             self._import_files([Path(path) for path in paths])
 
     def _import_from_api(self) -> None:
-        start_var = tk.StringVar(value=self.start_date_var.get() or "2025-01-01")
-        end_var = tk.StringVar(value=self.end_date_var.get() or "2025-12-31")
+        start_var = tk.StringVar(value="")
+        end_var = tk.StringVar(value="")
         dialog = tk.Toplevel(self)
         dialog.title("Vali API impordi kuupäevavahemik")
         dialog.transient(self)

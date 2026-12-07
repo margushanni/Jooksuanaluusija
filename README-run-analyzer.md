@@ -19,7 +19,7 @@ Esimesel käivitamisel paigaldatakse vajalik SDK lokaalsesse `.venv` keskkonda n
 ## Jooksude import API-st
 
 1. Käivita programm.
-2. Vajuta **Impordi API-st…** ja vali impordi algus- ning lõppkuupäev kalendrist või sisesta need kujul `AAAA-KK-PP`.
+2. Vajuta **Impordi API-st…** ja vali impordi algus- ning lõppkuupäev kalendrist või sisesta need kujul `AAAA-KK-PP`. Kuupäevaväljad algavad tühjalt; impordiperiood tuleb ise valida.
 3. Vajuta **Jätka API võtmega…** ja sisesta Garmin Personal API võti avanevasse peidetud sisestusaknasse või vajuta **Vali võtmefail…**. Võtmefail võib sisaldada võtit eraldi real või `Authorization: ApiKey ...` päises (näiteks API teenuse `curl` näites). Võtit ega faili ei salvestata ega kopeerita programmi andmekausta.
 4. Programm otsib valitud ajavahemiku jooksud, laeb nende FIT-failid alla ja lisab jooksud lokaalsesse analüüsi. Pärast importi seatakse analüüsi kuupäevavahemik imporditud perioodile.
 
@@ -56,4 +56,4 @@ Väljal **Pingutuse mõõdik** vali analüüsiks **RPE**, **Pulsisagedus** või 
 
 Pulsinäiduta treeninguid ega lõike pulsi kokkuvõttesse ei lisata; kokkuvõte näitab, mitu treeningut ja lõiku kasutati. Pulsi tulemused rühmitatakse 5 lööki/min vahemikesse.
 
-Lõiguanalüüs kasutab ainult FIT-is `active`-märgisega ringe; soojendus, taastelõigud ja lõdvestus jäetakse välja. Väljad **Alates (kiireim)** ja **kuni (aeglaseim)** määravad analüüsitava tempovahemiku kujul `M:SS` min/km. Kiireima tempo piiri võib tühjaks jätta; vaikimisi aeglaseima tempo piir on 5:30/km. Nupp **Kõik aktiivlõigud** eemaldab mõlemad piirid. Aktiivlõikude režiimis arvutatakse töötempo valitud lõikude koguaja ja kogudistantsi suhtena, et pikemad lõigud saaksid tempole rohkem kaalu. RPE kokkuvõte arvutab valitud tempo järgi aktiivlõikude RPE ja töökoormuse; tempo vahemikud on 15 sekundit. Aktiivlõikude režiimis jäetakse jooks välja, kui selles pole valitud tempovahemikku jäävaid lõike. Kui enesehinnangu väljad puuduvad, kuvatakse **Hinnang - märkimata**.
+Lõiguanalüüs kasutab ainult FIT-is `active`-märgisega ringe; soojendus, taastelõigud ja lõdvestus jäetakse välja. Väljad **Alates (kiireim)** ja **kuni (aeglaseim)** määravad analüüsitava tempovahemiku kujul `M:SS` min/km. Mõlemad piirid algavad tühjalt, seega kasutatakse vaikimisi kõiki aktiivlõike. Sisesta soovitud piirid või vajuta **Kõik aktiivlõigud**, et need uuesti eemaldada. Aktiivlõikude režiimis arvutatakse töötempo valitud lõikude koguaja ja kogudistantsi suhtena, et pikemad lõigud saaksid tempole rohkem kaalu. RPE kokkuvõte arvutab valitud tempo järgi aktiivlõikude RPE ja töökoormuse; tempo vahemikud on 15 sekundit. Aktiivlõikude režiimis jäetakse jooks välja, kui selles pole valitud tempovahemikku jäävaid lõike. Kui enesehinnangu väljad puuduvad, kuvatakse **Hinnang - märkimata**.
