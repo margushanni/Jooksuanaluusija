@@ -17,7 +17,7 @@ import time
 import tkinter as tk
 import zipfile
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
@@ -513,6 +513,9 @@ class RunAnalyzer(tk.Tk):
         self._heading_titles: dict[str, str] = {}
         self._active_sort_column: str | None = "date"
         self._active_sort_descending = True
+        self._visible_runs: list[Run] = []
+        self._chart_pace_limits: tuple[float | None, float | None] = (None, None)
+        self._chart_active_only = False
         self._build_ui()
         self._refresh()
         self._start_local_file_load()
@@ -637,7 +640,14 @@ class RunAnalyzer(tk.Tk):
             self.table.column(col, width=width, anchor="center")
         self.table.pack(fill="both", expand=True)
 
-        ttk.Label(outer, text="Kokkuvõte", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(4, 2))
+        summary_heading = ttk.Frame(outer)
+        summary_heading.pack(fill="x", pady=(4, 2))
+        ttk.Label(summary_heading, text="Kokkuvõte", font=("Segoe UI", 12, "bold")).pack(side="left")
+        ttk.Button(
+            summary_heading,
+            text="Valitud perioodi jooksuarengu vaade",
+            command=self._show_development_view,
+        ).pack(side="right")
         summary_box = ttk.Frame(outer)
         summary_box.pack(fill="x")
         self.summary = tk.Text(summary_box, height=14, wrap="word", state="disabled", font=("Consolas", 10))
@@ -1424,6 +1434,7 @@ class RunAnalyzer(tk.Tk):
         return added, skipped, errors, examples
 
     def _refresh(self) -> None:
+        self._visible_runs = []
         if self.runs and not self._date_defaults_set and not (
             self.start_date_var.get() or self.end_date_var.get()
         ):
@@ -1473,6 +1484,9 @@ class RunAnalyzer(tk.Tk):
             )
         ]
         ordered = sorted(filtered, key=lambda run: run.start, reverse=True)
+        self._visible_runs = ordered
+        self._chart_pace_limits = (min_pace, max_pace)
+        self._chart_active_only = active_only
         if active_only:
             visible_columns = (
                 "date", "self_rating", "distance", "duration", "active_laps",
@@ -1586,6 +1600,61 @@ class RunAnalyzer(tk.Tk):
                 arrow = " ↓" if descending else " ↑"
                 title = f"{title}{arrow}"
             self.table.heading(name, text=title)
+
+    def _show_development_view(self) -> None:
+        runs = self._visible_runs
+        if not runs:
+            messagebox.showinfo(
+                "Jooksuarengu vaade",
+                "Valitud kuupäeva-, jooksu- ja tempofiltritele vastavaid jookse pole.",
+            )
+            return
+
+        series, grouping = _build_development_series(
+            runs,
+            self._chart_pace_limits[0],
+            self._chart_pace_limits[1],
+            self._chart_active_only,
+            self.start_date_var.get(),
+            self.end_date_var.get(),
+        )
+        start = min(run.start.date() for run in runs)
+        end = max(run.start.date() for run in runs)
+        rpe_runs = sum(item["rpe_count"] for item in series)
+        pulse_runs = sum(item["pulse_count"] for item in series)
+        pace_description = "valitud aktiivlõikude kaalutud töötempo" if self._chart_active_only else "jooksu keskmine tempo"
+
+        dialog = tk.Toplevel(self)
+        dialog.title("Valitud perioodi jooksuarengu vaade")
+        dialog.geometry("1120x780")
+        dialog.minsize(820, 620)
+        ttk.Label(
+            dialog,
+            text=f"{start:%d.%m.%Y} – {end:%d.%m.%Y} · {len(runs)} jooksu · koondamine: {grouping}",
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor="w", padx=14, pady=(12, 2))
+        ttk.Label(
+            dialog,
+            text=(
+                f"Tempo: {pace_description}. Iga perioodi tempo on kogu valitud distantsi ja aja suhe. "
+                "Vasak telg näitab tempot (kiirem üleval), parem telg pingutust. "
+                f"RPE olemas {rpe_runs}/{len(runs)} jooksul; pulsinäit olemas {pulse_runs}/{len(runs)} jooksul."
+            ),
+            wraplength=1060,
+        ).pack(anchor="w", padx=14, pady=(0, 6))
+
+        rpe_chart = tk.Canvas(dialog, height=300, background="white", highlightthickness=1, highlightbackground="#c8c8c8")
+        rpe_chart.pack(fill="both", expand=True, padx=14, pady=5)
+        pulse_chart = tk.Canvas(dialog, height=300, background="white", highlightthickness=1, highlightbackground="#c8c8c8")
+        pulse_chart.pack(fill="both", expand=True, padx=14, pady=(5, 12))
+        rpe_chart.bind(
+            "<Configure>",
+            lambda event: _draw_development_chart(event.widget, series, "RPE", grouping),
+        )
+        pulse_chart.bind(
+            "<Configure>",
+            lambda event: _draw_development_chart(event.widget, series, "Pulsisagedus", grouping),
+        )
 
     def _update_summary(
         self, runs: list[Run], min_pace: float | None, max_pace: float | None, metric: str
@@ -1781,6 +1850,239 @@ class RunAnalyzer(tk.Tk):
                 f"  {label}: mediaanpulss {pulse_text:g} bpm · {workouts} jooksu / "
                 f"{len(grouped)} {observation_label}"
             )
+
+
+def _build_development_series(
+    runs: list[Run],
+    min_pace: float | None,
+    max_pace: float | None,
+    active_only: bool,
+    start_text: str,
+    end_text: str,
+) -> tuple[list[dict[str, Any]], str]:
+    dates = [run.start.date() for run in runs]
+    start = date.fromisoformat(start_text) if start_text else min(dates)
+    end = date.fromisoformat(end_text) if end_text else max(dates)
+    span_days = max(1, (end - start).days + 1)
+    if span_days <= 21:
+        grouping = "päev"
+        period_start = lambda value: value
+    elif span_days <= 150:
+        grouping = "nädal"
+        period_start = lambda value: value - timedelta(days=value.weekday())
+    else:
+        grouping = "kuu"
+        period_start = lambda value: value.replace(day=1)
+
+    first_period = period_start(start)
+    last_period = period_start(end)
+    periods: list[date] = []
+    cursor = first_period
+    while cursor <= last_period:
+        periods.append(cursor)
+        if grouping == "päev":
+            cursor += timedelta(days=1)
+        elif grouping == "nädal":
+            cursor += timedelta(days=7)
+        else:
+            cursor = cursor.replace(day=calendar.monthrange(cursor.year, cursor.month)[1]) + timedelta(days=1)
+
+    buckets: dict[date, dict[str, Any]] = {}
+    for run in runs:
+        if active_only:
+            laps = _qualifying_work_laps(run, min_pace, max_pace)
+            if not laps:
+                continue
+            distance = sum(lap[1] for lap in laps)
+            duration = sum(lap[2] for lap in laps)
+            pulse_laps = _qualifying_work_laps_with_heart_rate(run, min_pace, max_pace)
+            pulse_values = [
+                (heart_rate, lap_duration)
+                for _pace, _distance, lap_duration, heart_rate in pulse_laps
+                if heart_rate is not None and lap_duration > 0
+            ]
+        else:
+            distance = run.distance_m
+            duration = run.duration_s
+            pulse_values = (
+                [(run.average_heart_rate, duration)]
+                if run.average_heart_rate is not None and duration > 0
+                else []
+            )
+        if distance <= 0 or duration <= 0:
+            continue
+
+        period = period_start(run.start.date())
+        bucket = buckets.setdefault(
+            period,
+            {"distance": 0.0, "duration": 0.0, "runs": {}, "rpe": [], "pulse_weight": 0.0, "pulse_duration": 0.0},
+        )
+        bucket["distance"] += distance
+        bucket["duration"] += duration
+        record = {
+            "rpe": run.self_rpe,
+            "pulse_weight": sum(hr * seconds for hr, seconds in pulse_values),
+            "pulse_duration": sum(seconds for _hr, seconds in pulse_values),
+        }
+        bucket["runs"][run.key] = record
+        if run.self_rpe is not None:
+            bucket["rpe"].append(run.self_rpe)
+        bucket["pulse_weight"] += record["pulse_weight"]
+        bucket["pulse_duration"] += record["pulse_duration"]
+
+    series = []
+    for period in periods:
+        bucket = buckets.get(period, {})
+        run_records = bucket.get("runs", {}).values()
+        pulse_count = sum(1 for item in run_records if item["pulse_duration"] > 0)
+        pulse = (
+            bucket.get("pulse_weight", 0.0) / bucket.get("pulse_duration", 0.0)
+            if bucket.get("pulse_duration", 0.0) > 0
+            else None
+        )
+        rpes = bucket.get("rpe", [])
+        distance = bucket.get("distance", 0.0)
+        duration = bucket.get("duration", 0.0)
+        series.append(
+            {
+                "period": period,
+                "pace": duration / (distance / 1000) if distance > 0 and duration > 0 else None,
+                "rpe": statistics.median(rpes) if rpes else None,
+                "rpe_count": len(rpes),
+                "pulse": pulse,
+                "pulse_count": pulse_count,
+                "run_count": len(bucket.get("runs", {})),
+            }
+        )
+    return series, grouping
+
+
+def _draw_development_chart(
+    canvas: tk.Canvas,
+    series: list[dict[str, Any]],
+    metric: str,
+    grouping: str,
+) -> None:
+    canvas.delete("all")
+    width = max(canvas.winfo_width(), 360)
+    height = max(canvas.winfo_height(), 220)
+    left, right, top, bottom = 72, width - 72, 58, height - 48
+    metric_key = "rpe" if metric == "RPE" else "pulse"
+    metric_color = "#2674b8"
+    pace_color = "#2d7d46"
+    metric_name = "RPE (0–10)" if metric == "RPE" else "Pulss (l/min)"
+
+    canvas.create_text(left, 15, anchor="w", text=f"Tempo ja {metric_name} aja jooksul", font=("Segoe UI", 11, "bold"))
+    canvas.create_line(left + 8, 34, left + 34, 34, fill=pace_color, width=2)
+    canvas.create_text(left + 40, 34, anchor="w", text="Tempo (vasak telg)", font=("Segoe UI", 9))
+    canvas.create_line(left + 190, 34, left + 216, 34, fill=metric_color, width=2)
+    canvas.create_text(left + 222, 34, anchor="w", text=f"{metric_name} (parem telg)", font=("Segoe UI", 9))
+    canvas.create_text(left, 48, anchor="w", text="Tempo min/km · kiirem on üleval", fill="#555", font=("Segoe UI", 8))
+    canvas.create_text(right, 48, anchor="e", text=metric_name, fill="#555", font=("Segoe UI", 8))
+    canvas.create_text(
+        (left + right) / 2,
+        height - 4,
+        text=f"Perioodi all: jooksude arv / {('RPE-ga' if metric == 'RPE' else 'pulsiga')} jooksude arv",
+        fill="#777",
+        font=("Segoe UI", 7),
+    )
+
+    if not series:
+        canvas.create_text(width / 2, height / 2, text="Valitud filtritele sobivaid andmeid pole.", fill="#666")
+        return
+
+    paces = [item["pace"] for item in series if item["pace"] is not None]
+    if not paces:
+        canvas.create_text(width / 2, height / 2, text="Tempoväärtusi pole.", fill="#666")
+        return
+    pace_low = min(paces)
+    pace_high = max(paces)
+    if pace_high - pace_low < 15:
+        center = (pace_low + pace_high) / 2
+        pace_low, pace_high = center - 15, center + 15
+    else:
+        padding = (pace_high - pace_low) * 0.08
+        pace_low -= padding
+        pace_high += padding
+
+    metric_values = [item[metric_key] for item in series if item[metric_key] is not None]
+    if metric == "RPE":
+        metric_low, metric_high = 0.0, 10.0
+    elif metric_values:
+        metric_low = max(0, float((int(min(metric_values) // 5) * 5)))
+        metric_high = float((int(max(metric_values) // 5) + 1) * 5)
+        if metric_high - metric_low < 20:
+            midpoint = (metric_low + metric_high) / 2
+            metric_low = max(0, midpoint - 10)
+            metric_high = midpoint + 10
+    else:
+        metric_low, metric_high = 80.0, 200.0
+
+    plot_height = bottom - top
+    plot_width = right - left
+    pace_points: list[tuple[float, float] | None] = []
+    metric_points: list[tuple[float, float] | None] = []
+    for index, item in enumerate(series):
+        x = left + (plot_width / 2 if len(series) == 1 else plot_width * index / (len(series) - 1))
+        pace = item["pace"]
+        pace_y = top + (pace - pace_low) / (pace_high - pace_low) * plot_height if pace is not None else None
+        value = item[metric_key]
+        metric_y = (
+            bottom - (value - metric_low) / (metric_high - metric_low) * plot_height
+            if value is not None and metric_high > metric_low
+            else None
+        )
+        pace_points.append((x, pace_y) if pace_y is not None else None)
+        metric_points.append((x, metric_y) if metric_y is not None else None)
+
+    for tick in range(5):
+        fraction = tick / 4
+        y = top + fraction * plot_height
+        pace_value = pace_low + fraction * (pace_high - pace_low)
+        metric_value = metric_high - fraction * (metric_high - metric_low)
+        canvas.create_line(left, y, right, y, fill="#e6e6e6")
+        canvas.create_text(left - 8, y, anchor="e", text=_format_pace(pace_value), fill="#555", font=("Segoe UI", 8))
+        metric_label = f"{metric_value:.0f}" if metric == "Pulsisagedus" else f"{metric_value:.1f}"
+        canvas.create_text(right + 8, y, anchor="w", text=metric_label, fill="#555", font=("Segoe UI", 8))
+    canvas.create_line(left, top, left, bottom, fill="#777")
+    canvas.create_line(right, top, right, bottom, fill="#777")
+    canvas.create_line(left, bottom, right, bottom, fill="#777")
+
+    for points, color in ((pace_points, pace_color), (metric_points, metric_color)):
+        for index in range(len(points) - 1):
+            if points[index] is not None and points[index + 1] is not None:
+                canvas.create_line(*points[index], *points[index + 1], fill=color, width=2)
+        for point in points:
+            if point is not None:
+                x, y = point
+                canvas.create_oval(x - 3.5, y - 3.5, x + 3.5, y + 3.5, fill=color, outline="white", width=1)
+
+    label_step = max(1, (len(series) + 7) // 8)
+    label_indices = set(range(0, len(series), label_step)) | {len(series) - 1}
+    for index, item in enumerate(series):
+        x = left + (plot_width / 2 if len(series) == 1 else plot_width * index / (len(series) - 1))
+        if index in label_indices:
+            period = item["period"]
+            if grouping == "päev":
+                label = period.strftime("%d.%m")
+            elif grouping == "nädal":
+                label = period.strftime("%d.%m")
+            else:
+                label = period.strftime("%m.%Y")
+            canvas.create_text(x, bottom + 12, text=label, anchor="n", fill="#555", font=("Segoe UI", 8))
+        effort_count = item["rpe_count"] if metric == "RPE" else item["pulse_count"]
+        canvas.create_text(
+            x,
+            bottom + 28,
+            text=f"{item['run_count']}/{effort_count}",
+            anchor="n",
+            fill="#777",
+            font=("Segoe UI", 7),
+        )
+
+    if not metric_values:
+        note = "Valitud perioodil puuduvad RPE väärtused." if metric == "RPE" else "Valitud perioodil puuduvad usaldusväärsed pulsiväärtused."
+        canvas.create_text((left + right) / 2, top + 12, text=note, fill=metric_color, font=("Segoe UI", 9))
 
 
 def _format_self_rating(run: Run) -> str:

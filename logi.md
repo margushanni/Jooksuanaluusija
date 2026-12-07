@@ -169,3 +169,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** FIT-failide dekodeerimise järel uuendatakse vahemälu API, kellast ja käsitsi valitud failide/kaustade impordil. Olemasolevad vahemälukirjed säilivad, kirjutus asendatakse aatomiliselt ning salvestamise ebaõnnestumisel kuvatakse hoiatus ilma imporditud jooksu analüüsi eemaldamata. API impordi progress näitab vahemälu salvestamist. Täiendatud käivitusjuhendit.
 - **Kontroll:** `git diff --check` läbis ja muudatus vaadati koodist üle. Rakendust ega teste ei käivitatud.
 - **Tulemus:** imporditud jooksu dekodeeritud väljad on vahemällu salvestatud kohe pärast failide töötlemist ning käivitusaegne laadimine saab neid järgmisel korral kasutada.
+
+## 2026-12-07 — Valitud perioodi jooksuarengu graafikud
+
+- **Seotud Issue:** [#4 — Lisa valitud perioodi jooksuarengu vaade](https://github.com/margushanni/Jooksuanaluusija/issues/4).
+- **Eesmärk:** lisada kokkuvõtte juurde nupp, mis näitab tempo ja pingutuse muutust valitud perioodil nii RPE kui pulsisageduse järgi.
+- **Muudatused:** kokkuvõtte kõrvale lisatud arenguvaate nupp ja eraldi RPE ning pulsisageduse graafikud. Andmed järgivad kuupäeva-, jooksu- ja tempofiltreid; koondus valitakse vahemiku pikkuse järgi päevaks, nädalaks või kuuks. Tempo arvutatakse perioodi koondajast ja -distantsist, RPE perioodi mediaanina ning pulss kestusega kaalutud keskmisena. Puuduvad mõõdikud jäetakse graafikult välja ning perioodi all näidatakse jooksude ja mõõdikuga jooksude arvu. Täiendatud projektiplaani ning kasutusjuhendit.
+- **Kontroll:** `git diff --check` läbis ja arvutus-/joonistuskood vaadati üle. Rakendust ega teste ei käivitatud.
+- **Tulemus:** valitud perioodi tempotrendi saab võrrelda samaaegselt eraldi RPE ja pulsigraafikul; eri filtrite mõju kajastub mõlemas vaates.
