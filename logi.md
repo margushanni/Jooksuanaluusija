@@ -161,3 +161,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** kõigile veerupäistele lisatud klõpsusortimine koos suunanoolega. Kuupäevad, arvväärtused, kestused ja RPE sorteeritakse sisulise väärtuse järgi; puuduvad väärtused jäävad lõppu. Aktiivne sort säilib filtri uuendamisel, kui veerg on nähtav. Täiendatud käivitusjuhendit.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** tabeli ridu saab iga nähtava veeru järgi mõlemas suunas sortida.
+
+## 2026-12-07 — Imporditud FIT-failide kohene vahemällu salvestamine
+
+- **Seotud Issue:** [#12 — Salvesta FIT-faili vahemälu kohe pärast importimist](https://github.com/margushanni/Jooksuanaluusija/issues/12).
+- **Eesmärk:** salvestada pärast importi dekodeeritud jooksuandmed kohe JSON-vahemällu, et järgmisel käivitusel ei peaks samu FIT-faile uuesti dekodeerima.
+- **Muudatused:** FIT-failide dekodeerimise järel uuendatakse vahemälu API, kellast ja käsitsi valitud failide/kaustade impordil. Olemasolevad vahemälukirjed säilivad, kirjutus asendatakse aatomiliselt ning salvestamise ebaõnnestumisel kuvatakse hoiatus ilma imporditud jooksu analüüsi eemaldamata. API impordi progress näitab vahemälu salvestamist. Täiendatud käivitusjuhendit.
+- **Kontroll:** `git diff --check` läbis ja muudatus vaadati koodist üle. Rakendust ega teste ei käivitatud.
+- **Tulemus:** imporditud jooksu dekodeeritud väljad on vahemällu salvestatud kohe pärast failide töötlemist ning käivitusaegne laadimine saab neid järgmisel korral kasutada.

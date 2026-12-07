@@ -27,7 +27,7 @@ Importimise ajal kuvatakse eraldi progressiriba ning tegevuste arv, protsent ja 
 
 Import võib sõltuvalt jooksude arvust aega võtta. Sama FIT-faili kordusimport jäetakse vahele. Lühiajaline API bearer-token jääb lokaalselt faili `.garmin-private\bearer-token-cache.json`; treeningute FIT-failid asuvad kaustas `data\fit`.
 
-Kohalike FIT-failide dekodeeritud jooksuandmed salvestatakse vahemällu faili `.garmin-private\run-analysis-cache.json`. Järgmisel käivitusel kasutatakse muutmata failide puhul vahemälu; uued või muutunud FIT-failid dekodeeritakse uuesti. Vahemälu jääb arvutisse ega lisandu GitHubi.
+FIT-faili dekodeeritud jooksuandmed salvestatakse vahemällu kohe pärast importimist faili `.garmin-private\run-analysis-cache.json`, olgu fail toodud API-st, kellast või käsitsi valitud asukohast. Järgmisel käivitusel kasutatakse muutmata failide puhul vahemälu; uued või muutunud FIT-failid dekodeeritakse uuesti. Vahemälu jääb arvutisse ega lisandu GitHubi.
 
 API ZIP-ist võetakse FIT-faili baidid muutmata kujul. Algne ZIP-i failinimi ja ZIP-kirjes olev muutmisaeg säilitatakse kohalikul FIT-failil; failinime kokkupõrke korral lisatakse nimele lühike räsi. Programm ei taasta Windowsi failisüsteemi loomisaega; see aeg kujuneb importimisel.
 

@@ -35,6 +35,7 @@ API_INCOMING_DIR = ROOT / "data" / ".api-incoming"
 TOKEN_CACHE = ROOT / ".garmin-private" / "bearer-token-cache.json"
 RUN_CACHE = ROOT / ".garmin-private" / "run-analysis-cache.json"
 RUN_CACHE_VERSION = 1
+RUN_CACHE_LOCK = threading.Lock()
 DEFAULT_MAX_PACE_S_PER_KM = 5 * 60 + 30
 MAX_RATE_LIMIT_RETRIES = 3
 
@@ -137,6 +138,42 @@ def _cache_record(stat: os.stat_result, status: str, run: Run | None = None) -> 
     if run is not None:
         record["run"] = _serialize_run(run)
     return record
+
+
+def _save_run_cache_entries(entries: dict[str, dict[str, Any]]) -> bool:
+    """Merge cache updates with existing entries and replace the JSON atomically."""
+    if not entries:
+        return True
+    temp_path = RUN_CACHE.with_name(RUN_CACHE.name + ".tmp")
+    try:
+        with RUN_CACHE_LOCK:
+            try:
+                payload = json.loads(RUN_CACHE.read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError):
+                payload = {}
+            files = payload.get("files", {}) if (
+                isinstance(payload, dict) and payload.get("version") == RUN_CACHE_VERSION
+            ) else {}
+            if not isinstance(files, dict):
+                files = {}
+            files.update(entries)
+            RUN_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            temp_path.write_text(
+                json.dumps(
+                    {"version": RUN_CACHE_VERSION, "files": files},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+                encoding="utf-8",
+            )
+            os.replace(temp_path, RUN_CACHE)
+        return True
+    except (OSError, TypeError, ValueError):
+        try:
+            temp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return False
 
 
 def _message_list(messages: dict[str, Any], kind: str) -> list[dict[str, Any]]:
@@ -708,25 +745,7 @@ class RunAnalyzer(tk.Tk):
             if index % 5 == 0 or index == total:
                 self._local_load_queue.put(("progress", (index, total, cache_hits, decoded)))
 
-        cache_saved = True
-        cache_temp = RUN_CACHE.with_name(RUN_CACHE.name + ".tmp")
-        try:
-            RUN_CACHE.parent.mkdir(parents=True, exist_ok=True)
-            cache_temp.write_text(
-                json.dumps(
-                    {"version": RUN_CACHE_VERSION, "files": updated_cache},
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ),
-                encoding="utf-8",
-            )
-            os.replace(cache_temp, RUN_CACHE)
-        except (OSError, TypeError, ValueError):
-            cache_saved = False
-            try:
-                cache_temp.unlink(missing_ok=True)
-            except OSError:
-                pass
+        cache_saved = _save_run_cache_entries(updated_cache)
 
         self._local_load_queue.put(
             ("done", (loaded, skipped, errors, examples, recovered, cache_hits, decoded, cache_saved))
@@ -1326,6 +1345,7 @@ class RunAnalyzer(tk.Tk):
         skipped = 0
         errors = 0
         examples: list[str] = []
+        cache_updates: dict[str, dict[str, Any]] = {}
         for index, source in enumerate(paths, start=1):
             try:
                 digest = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -1348,6 +1368,9 @@ class RunAnalyzer(tk.Tk):
                     continue
                 self.runs[run.key] = run
                 added += 1
+                cache_updates[_cache_path_key(run.path)] = _cache_record(
+                    run.path.stat(), "run", run
+                )
             except Exception as exc:
                 errors += 1
                 if len(examples) < 3:
@@ -1364,11 +1387,32 @@ class RunAnalyzer(tk.Tk):
                         f"{index} faili töödeldud",
                     )
                     self.status.set(self.api_progress_status.get())
+        if cache_updates:
+            if progress_label:
+                self.status.set("Salvestan dekodeeritud FIT-andmeid vahemällu…")
+                self._update_api_progress(
+                    progress_label,
+                    len(paths),
+                    len(paths),
+                    "",
+                    "salvestan vahemälu",
+                )
+                self.update_idletasks()
+            cache_saved = _save_run_cache_entries(cache_updates)
+        else:
+            cache_saved = True
         self._refresh()
         self.status.set(
             f"Leitud {len(paths)} FIT-faili; lisatud jooksuna {added}; "
             f"vahele jäetud {skipped}; lugemisvead {errors}."
         )
+        if not cache_saved:
+            self.status.set(self.status.get() + " Dekodeeritud andmete vahemälu salvestamine ebaõnnestus.")
+            messagebox.showwarning(
+                "Vahemälu salvestamine ebaõnnestus",
+                "Jooksud lisati analüüsi, kuid dekodeeritud andmeid ei saanud vahemällu salvestada. "
+                "Järgmisel käivitusel tuleb FIT-failid uuesti dekodeerida.",
+            )
         if show_warning and added == 0 and paths:
             details = f"Leiti {len(paths)} FIT-faili, kuid ühtegi jooksu ei lisatud."
             if skipped:
