@@ -177,3 +177,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** kokkuvõtte kõrvale lisatud arenguvaate nupp ja eraldi RPE ning pulsisageduse graafikud. Andmed järgivad kuupäeva-, jooksu- ja tempofiltreid; koondus valitakse vahemiku pikkuse järgi päevaks, nädalaks või kuuks. Tempo arvutatakse perioodi koondajast ja -distantsist, RPE perioodi mediaanina ning pulss kestusega kaalutud keskmisena. Puuduvad mõõdikud jäetakse graafikult välja ning perioodi all näidatakse jooksude ja mõõdikuga jooksude arvu. Täiendatud projektiplaani ning kasutusjuhendit.
 - **Kontroll:** `git diff --check` läbis ja arvutus-/joonistuskood vaadati üle. Rakendust ega teste ei käivitatud.
 - **Tulemus:** valitud perioodi tempotrendi saab võrrelda samaaegselt eraldi RPE ja pulsigraafikul; eri filtrite mõju kajastub mõlemas vaates.
+
+## 2026-12-07 — Power pingutuse mõõdikuna
+
+- **Seotud Issue:** [#13 — Lisa Power pingutuse mõõdikuks ja arenguvaatesse](https://github.com/margushanni/Jooksuanaluusija/issues/13).
+- **Eesmärk:** lisada FIT-failis olemasolev võimsus kolmandaks pingutuse mõõdikuks kokkuvõttes ja perioodi arenguvaates.
+- **Muudatused:** FIT-sessioonist ja aktiivsetest ringidest loetakse `avg_power`; mõõdikute loendisse lisati Power ning kokkuvõttesse 25 W ja tempovahemike analüüs. Arenguvaates on RPE, pulsi ja Poweri eraldi vahekaardid. Uued võimsusväljad salvestatakse vahemällu; vanad vahemälukirjed, kus Power puudub, dekodeeritakse käivitamisel uuesti. Uuendatud projektiplaani ja kasutusjuhendit.
+- **Kontroll:** `git diff --check` ja Python-faili süntaksikontroll läbisid. Rakendust ning FIT-andmetega analüüsi ei käivitatud.
+- **Tulemus:** Poweri saab valida analüüsimõõdikuks ning perioodigraafikult saab vaadata selle seost tempoga; nähtav tulemus sõltub sellest, kas FIT sisaldab võimsusandmeid.

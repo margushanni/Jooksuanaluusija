@@ -52,10 +52,12 @@ class Run:
     self_rpe: float | None
     self_feel: float | None
     average_heart_rate: float | None
+    average_power: float | None
     active_lap_paces: list[float]
     active_lap_distances: list[float]
     active_lap_durations: list[float]
     active_lap_heart_rates: list[float | None]
+    active_lap_powers: list[float | None]
 
     @property
     def pace_s_per_km(self) -> float | None:
@@ -79,10 +81,12 @@ def _serialize_run(run: Run) -> dict[str, Any]:
         "self_rpe": run.self_rpe,
         "self_feel": run.self_feel,
         "average_heart_rate": run.average_heart_rate,
+        "average_power": run.average_power,
         "active_lap_paces": run.active_lap_paces,
         "active_lap_distances": run.active_lap_distances,
         "active_lap_durations": run.active_lap_durations,
         "active_lap_heart_rates": run.active_lap_heart_rates,
+        "active_lap_powers": run.active_lap_powers,
     }
 
 
@@ -110,6 +114,13 @@ def _deserialize_run(path: Path, payload: Any) -> Run:
     if not isinstance(heart_rates, list):
         raise ValueError("Vahemälus on vigane pulsiloend.")
     heart_rate_values = [optional_float(value) for value in heart_rates]
+    powers = payload.get("active_lap_powers")
+    if powers is None:
+        power_values = [None] * len(payload.get("active_lap_paces", []))
+    elif isinstance(powers, list):
+        power_values = [optional_float(value) for value in powers]
+    else:
+        raise ValueError("Vahemälus on vigane võimsuse loend.")
 
     return Run(
         key=str(payload["key"]),
@@ -122,10 +133,12 @@ def _deserialize_run(path: Path, payload: Any) -> Run:
         self_rpe=optional_float(payload.get("self_rpe")),
         self_feel=optional_float(payload.get("self_feel")),
         average_heart_rate=optional_float(payload.get("average_heart_rate")),
+        average_power=optional_float(payload.get("average_power")),
         active_lap_paces=float_list("active_lap_paces"),
         active_lap_distances=float_list("active_lap_distances"),
         active_lap_durations=float_list("active_lap_durations"),
         active_lap_heart_rates=heart_rate_values,
+        active_lap_powers=power_values,
     )
 
 
@@ -192,6 +205,11 @@ def _safe_number(value: Any) -> float | None:
 def _safe_heart_rate(value: Any) -> float | None:
     heart_rate = _safe_number(value)
     return heart_rate if heart_rate is not None and heart_rate > 0 else None
+
+
+def _safe_power(value: Any) -> float | None:
+    power = _safe_number(value)
+    return power if power is not None and power > 0 else None
 
 
 def _fit_storage_path(digest: str, source_name: str) -> Path:
@@ -324,6 +342,7 @@ def decode_run(path: Path) -> Run | None:
     active_lap_distances: list[float] = []
     active_lap_durations: list[float] = []
     active_lap_heart_rates: list[float | None] = []
+    active_lap_powers: list[float | None] = []
     for lap in _message_list(messages, "lap"):
         if str(lap.get("intensity") or "").lower() != "active":
             continue
@@ -336,6 +355,7 @@ def decode_run(path: Path) -> Run | None:
             active_lap_distances.append(distance)
             active_lap_durations.append(duration)
             active_lap_heart_rates.append(_safe_heart_rate(lap.get("avg_heart_rate")))
+            active_lap_powers.append(_safe_power(lap.get("avg_power")))
 
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return Run(
@@ -353,10 +373,12 @@ def decode_run(path: Path) -> Run | None:
         ),
         self_feel=_safe_number(session.get("workout_feel")),
         average_heart_rate=_safe_heart_rate(session.get("avg_heart_rate")),
+        average_power=_safe_power(session.get("avg_power")),
         active_lap_paces=active_lap_paces,
         active_lap_distances=active_lap_distances,
         active_lap_durations=active_lap_durations,
         active_lap_heart_rates=active_lap_heart_rates,
+        active_lap_powers=active_lap_powers,
     )
 
 
@@ -383,6 +405,22 @@ def _qualifying_work_laps_with_heart_rate(
             run.active_lap_distances,
             run.active_lap_durations,
             run.active_lap_heart_rates,
+        )
+        if (min_pace is None or pace >= min_pace)
+        and (max_pace is None or pace <= max_pace)
+    ]
+
+
+def _qualifying_work_laps_with_power(
+    run: Run, min_pace: float | None = None, max_pace: float | None = DEFAULT_MAX_PACE_S_PER_KM
+) -> list[tuple[float, float, float, float | None]]:
+    return [
+        (pace, distance, duration, power)
+        for pace, distance, duration, power in zip(
+            run.active_lap_paces,
+            run.active_lap_distances,
+            run.active_lap_durations,
+            run.active_lap_powers,
         )
         if (min_pace is None or pace >= min_pace)
         and (max_pace is None or pace <= max_pace)
@@ -527,7 +565,7 @@ class RunAnalyzer(tk.Tk):
         ttk.Label(outer, text="Garmini jooksuanalüüs", font=("Segoe UI", 18, "bold")).pack(anchor="w")
         ttk.Label(
             outer,
-            text="Tempot saab analüüsida RPE või pulsisageduse järgi. Aktiivlõikude režiimis jäetakse soojendus ja taastumine välja.",
+            text="Tempot saab analüüsida RPE, pulsisageduse või Poweri järgi. Aktiivlõikude režiimis jäetakse soojendus ja taastumine välja.",
             wraplength=940,
         ).pack(anchor="w", pady=(4, 12))
 
@@ -577,7 +615,7 @@ class RunAnalyzer(tk.Tk):
         self.metric_choice = ttk.Combobox(
             metric_filter,
             textvariable=self.metric_var,
-            values=("RPE", "Pulsisagedus"),
+            values=("RPE", "Pulsisagedus", "Power"),
             state="readonly",
             width=18,
         )
@@ -715,8 +753,14 @@ class RunAnalyzer(tk.Tk):
                     if entry.get("status") == "run":
                         try:
                             run = _deserialize_run(path, entry.get("run"))
-                            cache_status = "run"
-                            cache_hit = True
+                            cache_entry = entry.get("run")
+                            if (
+                                isinstance(cache_entry, dict)
+                                and "average_power" in cache_entry
+                                and "active_lap_powers" in cache_entry
+                            ):
+                                cache_status = "run"
+                                cache_hit = True
                         except (KeyError, TypeError, ValueError, OverflowError):
                             pass
                     elif entry.get("status") == "skipped":
@@ -1622,6 +1666,7 @@ class RunAnalyzer(tk.Tk):
         end = max(run.start.date() for run in runs)
         rpe_runs = sum(item["rpe_count"] for item in series)
         pulse_runs = sum(item["pulse_count"] for item in series)
+        power_runs = sum(item["power_count"] for item in series)
         pace_description = "valitud aktiivlõikude kaalutud töötempo" if self._chart_active_only else "jooksu keskmine tempo"
 
         dialog = tk.Toplevel(self)
@@ -1638,23 +1683,35 @@ class RunAnalyzer(tk.Tk):
             text=(
                 f"Tempo: {pace_description}. Iga perioodi tempo on kogu valitud distantsi ja aja suhe. "
                 "Vasak telg näitab tempot (kiirem üleval), parem telg pingutust. "
-                f"RPE olemas {rpe_runs}/{len(runs)} jooksul; pulsinäit olemas {pulse_runs}/{len(runs)} jooksul."
+                f"RPE olemas {rpe_runs}/{len(runs)} jooksul; pulsinäit olemas {pulse_runs}/{len(runs)}; "
+                f"Power olemas {power_runs}/{len(runs)} jooksul."
             ),
             wraplength=1060,
         ).pack(anchor="w", padx=14, pady=(0, 6))
 
-        rpe_chart = tk.Canvas(dialog, height=300, background="white", highlightthickness=1, highlightbackground="#c8c8c8")
-        rpe_chart.pack(fill="both", expand=True, padx=14, pady=5)
-        pulse_chart = tk.Canvas(dialog, height=300, background="white", highlightthickness=1, highlightbackground="#c8c8c8")
-        pulse_chart.pack(fill="both", expand=True, padx=14, pady=(5, 12))
-        rpe_chart.bind(
-            "<Configure>",
-            lambda event: _draw_development_chart(event.widget, series, "RPE", grouping),
-        )
-        pulse_chart.bind(
-            "<Configure>",
-            lambda event: _draw_development_chart(event.widget, series, "Pulsisagedus", grouping),
-        )
+        notebook = ttk.Notebook(dialog)
+        notebook.pack(fill="both", expand=True, padx=14, pady=(0, 12))
+        for metric, tab_title in (
+            ("RPE", "RPE"),
+            ("Pulsisagedus", "Pulsisagedus"),
+            ("Power", "Power (W)"),
+        ):
+            tab = ttk.Frame(notebook)
+            notebook.add(tab, text=tab_title)
+            chart = tk.Canvas(
+                tab,
+                height=500,
+                background="white",
+                highlightthickness=1,
+                highlightbackground="#c8c8c8",
+            )
+            chart.pack(fill="both", expand=True, padx=5, pady=5)
+            chart.bind(
+                "<Configure>",
+                lambda event, metric=metric: _draw_development_chart(
+                    event.widget, series, metric, grouping
+                ),
+            )
 
     def _update_summary(
         self, runs: list[Run], min_pace: float | None, max_pace: float | None, metric: str
@@ -1675,6 +1732,8 @@ class RunAnalyzer(tk.Tk):
 
         if metric == "Pulsisagedus":
             self._append_heart_rate_summary(lines, runs, min_pace, max_pace, active_only)
+        elif metric == "Power":
+            self._append_power_summary(lines, runs, min_pace, max_pace, active_only)
         else:
             self._append_rpe_summary(lines, runs, min_pace, max_pace, active_only)
 
@@ -1851,6 +1910,74 @@ class RunAnalyzer(tk.Tk):
                 f"{len(grouped)} {observation_label}"
             )
 
+    def _append_power_summary(
+        self,
+        lines: list[str],
+        runs: list[Run],
+        min_pace: float | None,
+        max_pace: float | None,
+        active_only: bool,
+    ) -> None:
+        samples: list[tuple[str, float, float, float, float]] = []
+        candidate_runs = (
+            [run for run in runs if _qualifying_work_laps(run, min_pace, max_pace)]
+            if active_only else runs
+        )
+        for run in candidate_runs:
+            if active_only:
+                for pace, distance, duration, power in _qualifying_work_laps_with_power(
+                    run, min_pace, max_pace
+                ):
+                    if power is not None:
+                        samples.append((run.key, pace, distance, duration, power))
+            elif run.average_power is not None and run.pace_s_per_km is not None:
+                samples.append(
+                    (run.key, run.pace_s_per_km, run.distance_m, run.duration_s, run.average_power)
+                )
+
+        measured_run_keys = {sample[0] for sample in samples}
+        observation_label = "aktiivlõiku" if active_only else "jooksu"
+        if active_only:
+            lines.append(
+                f"Power olemas {len(measured_run_keys)}/{len(candidate_runs)} aktiivlõikudega jooksul "
+                f"({len(samples)} valitud lõiku kasutusel). Puuduvad või nullnäidud jäetakse välja."
+            )
+        else:
+            lines.append(
+                f"Power olemas {len(measured_run_keys)}/{len(runs)} jooksul. "
+                "Puuduvad või nullnäidud jäetakse välja."
+            )
+        if not samples:
+            lines.append("Valitud vahemikus pole analüüsiks võimsusandmeid.")
+            return
+
+        power_bins: dict[int, list[tuple[str, float, float, float, float]]] = {}
+        for sample in samples:
+            lower = int(sample[4] // 25) * 25
+            power_bins.setdefault(lower, []).append(sample)
+        lines.append("Võimsuse järgi · 25 W vahemikud:")
+        for lower, grouped in sorted(power_bins.items()):
+            pace_text = _format_pace(statistics.median(sample[1] for sample in grouped))
+            workouts = len({sample[0] for sample in grouped})
+            lines.append(
+                f"  {lower}–{lower + 24} W: mediaantempo {pace_text}/km · "
+                f"{workouts} jooksu / {len(grouped)} {observation_label}"
+            )
+
+        pace_bins: dict[int, list[tuple[str, float, float, float, float]]] = {}
+        for sample in samples:
+            lower = int(sample[1] // 15) * 15
+            pace_bins.setdefault(lower, []).append(sample)
+        lines.append("Tempovahemike järgi · 15-sekundilised rühmad:")
+        for lower, grouped in sorted(pace_bins.items()):
+            power_text = statistics.median(sample[4] for sample in grouped)
+            workouts = len({sample[0] for sample in grouped})
+            label = f"{_format_pace(lower)}–{_format_pace(lower + 15)}/km"
+            lines.append(
+                f"  {label}: mediaan-Power {power_text:g} W · {workouts} jooksu / "
+                f"{len(grouped)} {observation_label}"
+            )
+
 
 def _build_development_series(
     runs: list[Run],
@@ -1901,6 +2028,12 @@ def _build_development_series(
                 for _pace, _distance, lap_duration, heart_rate in pulse_laps
                 if heart_rate is not None and lap_duration > 0
             ]
+            power_laps = _qualifying_work_laps_with_power(run, min_pace, max_pace)
+            power_values = [
+                (power, lap_duration)
+                for _pace, _distance, lap_duration, power in power_laps
+                if power is not None and lap_duration > 0
+            ]
         else:
             distance = run.distance_m
             duration = run.duration_s
@@ -1909,13 +2042,27 @@ def _build_development_series(
                 if run.average_heart_rate is not None and duration > 0
                 else []
             )
+            power_values = (
+                [(run.average_power, duration)]
+                if run.average_power is not None and duration > 0
+                else []
+            )
         if distance <= 0 or duration <= 0:
             continue
 
         period = period_start(run.start.date())
         bucket = buckets.setdefault(
             period,
-            {"distance": 0.0, "duration": 0.0, "runs": {}, "rpe": [], "pulse_weight": 0.0, "pulse_duration": 0.0},
+            {
+                "distance": 0.0,
+                "duration": 0.0,
+                "runs": {},
+                "rpe": [],
+                "pulse_weight": 0.0,
+                "pulse_duration": 0.0,
+                "power_weight": 0.0,
+                "power_duration": 0.0,
+            },
         )
         bucket["distance"] += distance
         bucket["duration"] += duration
@@ -1923,21 +2070,31 @@ def _build_development_series(
             "rpe": run.self_rpe,
             "pulse_weight": sum(hr * seconds for hr, seconds in pulse_values),
             "pulse_duration": sum(seconds for _hr, seconds in pulse_values),
+            "power_weight": sum(power * seconds for power, seconds in power_values),
+            "power_duration": sum(seconds for _power, seconds in power_values),
         }
         bucket["runs"][run.key] = record
         if run.self_rpe is not None:
             bucket["rpe"].append(run.self_rpe)
         bucket["pulse_weight"] += record["pulse_weight"]
         bucket["pulse_duration"] += record["pulse_duration"]
+        bucket["power_weight"] += record["power_weight"]
+        bucket["power_duration"] += record["power_duration"]
 
     series = []
     for period in periods:
         bucket = buckets.get(period, {})
         run_records = bucket.get("runs", {}).values()
         pulse_count = sum(1 for item in run_records if item["pulse_duration"] > 0)
+        power_count = sum(1 for item in bucket.get("runs", {}).values() if item["power_duration"] > 0)
         pulse = (
             bucket.get("pulse_weight", 0.0) / bucket.get("pulse_duration", 0.0)
             if bucket.get("pulse_duration", 0.0) > 0
+            else None
+        )
+        power = (
+            bucket.get("power_weight", 0.0) / bucket.get("power_duration", 0.0)
+            if bucket.get("power_duration", 0.0) > 0
             else None
         )
         rpes = bucket.get("rpe", [])
@@ -1951,6 +2108,8 @@ def _build_development_series(
                 "rpe_count": len(rpes),
                 "pulse": pulse,
                 "pulse_count": pulse_count,
+                "power": power,
+                "power_count": power_count,
                 "run_count": len(bucket.get("runs", {})),
             }
         )
@@ -1967,10 +2126,14 @@ def _draw_development_chart(
     width = max(canvas.winfo_width(), 360)
     height = max(canvas.winfo_height(), 220)
     left, right, top, bottom = 72, width - 72, 58, height - 48
-    metric_key = "rpe" if metric == "RPE" else "pulse"
+    metric_key = {"RPE": "rpe", "Pulsisagedus": "pulse", "Power": "power"}[metric]
     metric_color = "#2674b8"
     pace_color = "#2d7d46"
-    metric_name = "RPE (0–10)" if metric == "RPE" else "Pulss (l/min)"
+    metric_name = {
+        "RPE": "RPE (0–10)",
+        "Pulsisagedus": "Pulss (l/min)",
+        "Power": "Power (W)",
+    }[metric]
 
     canvas.create_text(left, 15, anchor="w", text=f"Tempo ja {metric_name} aja jooksul", font=("Segoe UI", 11, "bold"))
     canvas.create_line(left + 8, 34, left + 34, 34, fill=pace_color, width=2)
@@ -1979,10 +2142,11 @@ def _draw_development_chart(
     canvas.create_text(left + 222, 34, anchor="w", text=f"{metric_name} (parem telg)", font=("Segoe UI", 9))
     canvas.create_text(left, 48, anchor="w", text="Tempo min/km · kiirem on üleval", fill="#555", font=("Segoe UI", 8))
     canvas.create_text(right, 48, anchor="e", text=metric_name, fill="#555", font=("Segoe UI", 8))
+    effort_count_label = {"RPE": "RPE-ga", "Pulsisagedus": "pulsiga", "Power": "Poweriga"}[metric]
     canvas.create_text(
         (left + right) / 2,
         height - 4,
-        text=f"Perioodi all: jooksude arv / {('RPE-ga' if metric == 'RPE' else 'pulsiga')} jooksude arv",
+        text=f"Perioodi all: jooksude arv / {effort_count_label} jooksude arv",
         fill="#777",
         font=("Segoe UI", 7),
     )
@@ -2009,12 +2173,14 @@ def _draw_development_chart(
     if metric == "RPE":
         metric_low, metric_high = 0.0, 10.0
     elif metric_values:
-        metric_low = max(0, float((int(min(metric_values) // 5) * 5)))
-        metric_high = float((int(max(metric_values) // 5) + 1) * 5)
-        if metric_high - metric_low < 20:
+        tick_size = 25 if metric == "Power" else 5
+        minimum_span = 100 if metric == "Power" else 20
+        metric_low = max(0, float((int(min(metric_values) // tick_size) * tick_size)))
+        metric_high = float((int(max(metric_values) // tick_size) + 1) * tick_size)
+        if metric_high - metric_low < minimum_span:
             midpoint = (metric_low + metric_high) / 2
-            metric_low = max(0, midpoint - 10)
-            metric_high = midpoint + 10
+            metric_low = max(0, midpoint - minimum_span / 2)
+            metric_high = midpoint + minimum_span / 2
     else:
         metric_low, metric_high = 80.0, 200.0
 
@@ -2042,7 +2208,7 @@ def _draw_development_chart(
         metric_value = metric_high - fraction * (metric_high - metric_low)
         canvas.create_line(left, y, right, y, fill="#e6e6e6")
         canvas.create_text(left - 8, y, anchor="e", text=_format_pace(pace_value), fill="#555", font=("Segoe UI", 8))
-        metric_label = f"{metric_value:.0f}" if metric == "Pulsisagedus" else f"{metric_value:.1f}"
+        metric_label = f"{metric_value:.1f}" if metric == "RPE" else f"{metric_value:.0f}"
         canvas.create_text(right + 8, y, anchor="w", text=metric_label, fill="#555", font=("Segoe UI", 8))
     canvas.create_line(left, top, left, bottom, fill="#777")
     canvas.create_line(right, top, right, bottom, fill="#777")
@@ -2070,7 +2236,11 @@ def _draw_development_chart(
             else:
                 label = period.strftime("%m.%Y")
             canvas.create_text(x, bottom + 12, text=label, anchor="n", fill="#555", font=("Segoe UI", 8))
-        effort_count = item["rpe_count"] if metric == "RPE" else item["pulse_count"]
+        effort_count = {
+            "RPE": item["rpe_count"],
+            "Pulsisagedus": item["pulse_count"],
+            "Power": item["power_count"],
+        }[metric]
         canvas.create_text(
             x,
             bottom + 28,
@@ -2081,7 +2251,11 @@ def _draw_development_chart(
         )
 
     if not metric_values:
-        note = "Valitud perioodil puuduvad RPE väärtused." if metric == "RPE" else "Valitud perioodil puuduvad usaldusväärsed pulsiväärtused."
+        note = {
+            "RPE": "Valitud perioodil puuduvad RPE väärtused.",
+            "Pulsisagedus": "Valitud perioodil puuduvad usaldusväärsed pulsiväärtused.",
+            "Power": "Valitud perioodil puuduvad Poweri väärtused.",
+        }[metric]
         canvas.create_text((left + right) / 2, top + 12, text=note, fill=metric_color, font=("Segoe UI", 9))
 
 

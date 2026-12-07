@@ -8,11 +8,11 @@
 
 ### 2. Eesmärk
 
-Projekt aitab jälgida, kuidas muutub jooksja keskmine tempo valitud ajavahemiku jooksul ning millise pingutuse juures ta seda hoiab. Pingutust saab hinnata RPE ehk enesehinnangu või pulsisageduse järgi. Kasutaja saab valida sobiva mõõdiku, sest pulsinäit ei pruugi kõigis olukordades olla usaldusväärne. Treeningute sisu kirjeldamiseks arvestab programm võimalusel aktiivseid töölõike, nende kestust ja distantsi, mitte ainult kogu jooksu keskmist tempot.
+Projekt aitab jälgida, kuidas muutub jooksja keskmine tempo valitud ajavahemiku jooksul ning millise pingutuse juures ta seda hoiab. Pingutust saab hinnata RPE ehk enesehinnangu, pulsisageduse või FIT-failis olemasoleva Poweri järgi. Kasutaja saab valida sobiva mõõdiku, sest pulsinäit ei pruugi kõigis olukordades olla usaldusväärne. Treeningute sisu kirjeldamiseks arvestab programm võimalusel aktiivseid töölõike, nende kestust ja distantsi, mitte ainult kogu jooksu keskmist tempot.
 
 ### 3. Sihtrühm
 
-Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connecti ning soovivad jälgida enda arengut tempo ja pingutuse (RPE või pulsisageduse) kaudu. Esmane kasutaja olen mina ise.
+Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connecti ning soovivad jälgida enda arengut tempo ja pingutuse (RPE, pulsisageduse või Poweri) kaudu. Esmane kasutaja olen mina ise.
 
 ### 4. Funktsionaalsus
 
@@ -26,9 +26,9 @@ Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connec
 6. Eristab FIT-failis aktiivseks märgitud töölõigud soojendusest ja taastumisest ning laseb valida analüüsitavate lõikude tempovahemiku (vaikimisi kuni 5:30/km).
 7. Arvutab aktiivlõikude režiimis valitud lõikude kaalutud töötempo ning võrdleb seda RPE ja aktiivse töö kestuse või distantsiga; kõigi jooksude režiimis analüüsib jooksu keskmist tempot.
 8. Võimaldab analüüsida kõiki jookse või ainult aktiivlõikudega jookse; esimesel juhul filtreeritakse kogu jooksu keskmise tempo, teisel juhul aktiivlõikude tempo järgi.
-9. Võimaldab valida tempo võrdlemiseks RPE või pulsisageduse; puuduvad mõõdiku väärtused jäetakse kokkuvõttest välja ning kasutatud treeningute arv kuvatakse.
+9. Võimaldab valida tempo võrdlemiseks RPE, pulsisageduse või Poweri; puuduvad mõõdiku väärtused jäetakse kokkuvõttest välja ning kasutatud treeningute arv kuvatakse.
 10. Pakub kuupäevavahemiku kiirvalikuid: viimane kuu, viimased kuus kuud ja viimane aasta.
-11. Kuvab kokkuvõtte kõrval avatavas arenguvaates valitud perioodi keskmise tempo koos RPE ja pulsisagedusega eraldi graafikutel; koondamise sagedus kohandub ajavahemikule.
+11. Kuvab kokkuvõtte kõrval avatavas arenguvaates valitud perioodi keskmise tempo koos RPE, pulsisageduse ja Poweriga eraldi graafikutel; koondamise sagedus kohandub ajavahemikule.
 
 ### 5. Tehnoloogiad
 
@@ -45,7 +45,7 @@ Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connec
 1. Importida ja lugeda Garmini jooksuandmeid kellast, FIT-failidest või Personal API kaudu. *(Olemas)*
 2. Kuvada treeningud koos RPE ja aktiivsete töölõikude tempoga. *(Olemas)*
 3. Lisada kuupäevavahemiku perioodide kiirvalikud.
-4. Koostada valitud perioodi arenguvaade, kus keskmist tempot võrreldakse RPE ja pulsisagedusega. *(Olemas)*
+4. Koostada valitud perioodi arenguvaade, kus keskmist tempot võrreldakse RPE, pulsisageduse ja Poweriga. *(Olemas)*
 5. Kontrollida arvutusi eri treeningutega, käsitleda puuduvaid andmeid ning täiendada kasutusjuhendit.
 
 ### 7. Valmisoleku kriteeriumid
@@ -59,15 +59,15 @@ Programm on mõeldud jooksjatele, kes kasutavad Garmini kella või Garmin Connec
 - Töötempo arvutus arvestab aktiivlõikude koguaega ja kogudistantsi ning kokkuvõttes saab võrrelda tulemusi ka töö kestuse ja distantsi järgi.
 - Kasutaja saab valida algus- ja lõppkuupäeva kalendrivaates ning tulemused uuenevad vastavalt valikule.
 - Kasutaja saab valida kõik jooksud või ainult aktiivlõikudega jooksud; tempovahemik filtreerib esimesel juhul kogu jooksu keskmist ja teisel juhul aktiivlõikude tempot.
-- Kasutaja saab valida RPE või pulsisageduse; puuduvaid väärtusi ei käsitleta nullina ning kokkuvõte näitab kasutatud treeningute arvu.
-- Kasutaja saab kombineerida jooksu- ja kuupäevavahemiku filtreid ning valida, kas pingutust võrreldakse RPE või pulsisagedusega.
+- Kasutaja saab valida RPE, pulsisageduse või Poweri; puuduvaid väärtusi ei käsitleta nullina ning kokkuvõte näitab kasutatud treeningute arvu.
+- Kasutaja saab kombineerida jooksu- ja kuupäevavahemiku filtreid ning valida pingutuse mõõdikuks RPE, pulsisageduse või Poweri.
 - Valitud ajavahemiku tulemus näitab keskmise tempo arengut valitud pingutusmõõdiku järgi; puuduva mõõdiku korral kuvatakse see arusaadavalt.
 - Kasutusjuhend selgitab käivitamist, importi, analüüsi ja isikuandmete kohalikku säilitamist.
 - Iga sisulise arenduskorra lõpus lisab Codex kuupäevastatud sissekande faili [`logi.md`](logi.md), et tegevused saaks hiljem päevikuks või blogipostituseks koondada. Püsiv juhis on failis [`AGENTS.md`](AGENTS.md). Logi kirjeldab arendustööd, mitte programmi kasutust.
 
 ---
 
-Windowsi töölauaprogramm Garmini jooksude importimiseks ja tempoanalüüsiks RPE või pulsisageduse järgi. Kasutab FIT-faili ringe aktiivlõikude analüüsimiseks.
+Windowsi töölauaprogramm Garmini jooksude importimiseks ja tempoanalüüsiks RPE, pulsisageduse või FIT-failis olemasoleva Poweri järgi. Kasutab FIT-faili ringe aktiivlõikude analüüsimiseks.
 
 ## Käivitamine
 
@@ -90,7 +90,7 @@ Lühiajaline bearer-token salvestatakse lokaalselt faili `.garmin-private\bearer
 
 ## Analüüs
 
-Praegune versioon loeb RPE, enesetunde ja pulsisageduse otse FIT-failist. Kasutaja saab tempo analüüsiks valida RPE või pulsi ning avada kokkuvõtte juurest arenguvaate, kus mõlemad mõõdikud on eraldi graafikutel. Kõigi jooksude režiimis kasutatakse sessiooni keskmist pulssi; aktiivlõikude režiimis aktiivsete FIT-ringide keskmist pulssi. Puuduvad pulsinäidud jäetakse kokkuvõttest ja vastava graafiku perioodipunktidest välja; kasutatud treeningute arv kuvatakse. Lõiguanalüüs kasutab FIT-is `active` märgisega töölõike ja valitud tempovahemikku; soojendus ja taastelõigud jäetakse välja.
+Praegune versioon loeb RPE, enesetunde, pulsisageduse ja olemasolul võimsuse otse FIT-failist. Kasutaja saab tempo analüüsiks valida RPE, pulsi või Poweri ning avada kokkuvõtte juurest arenguvaate, kus kõik kolm mõõdikut on eraldi graafikutel. Kõigi jooksude režiimis kasutatakse sessiooni keskmisi pulsi- ja võimsusnäite; aktiivlõikude režiimis aktiivsete FIT-ringide keskmisi. Puuduvad mõõdikunäidud jäetakse kokkuvõttest ja vastava graafiku perioodipunktidest välja; kasutatud treeningute arv kuvatakse. Vanad vahemälukirjed uuendatakse Poweri lisamisel FIT-failide uuesti dekodeerimisega. Lõiguanalüüs kasutab FIT-is `active` märgisega töölõike ja valitud tempovahemikku; soojendus ja taastelõigud jäetakse välja.
 
 Kui FIT-failis enesehinnang puudub, kuvatakse **Hinnang - märkimata**.
 
