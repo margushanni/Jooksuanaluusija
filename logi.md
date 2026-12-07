@@ -145,3 +145,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** lisatud API impordi eraldi progressiriba ja faasitekst; allalaadimise ajal liigub riba töödeldud tegevuste järgi ning FIT-failide lisamisel töödeldud failide järgi. Mõlemas faasis kuvatakse protsent, failide arv ja ETA; lõpus näidatakse lõpetatud importi ning vigade arvu.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** importimise edenemine ei sõltu enam ainult alumise olekuriba tekstist. Vajab visuaalset kontrolli kasutaja arvutis.
+
+## 2026-12-07 — Kohalike FIT-failide dekodeeritud andmete vahemälu
+
+- **Seotud Issue:** [#10 — Vahemälusta kohalike FIT-failide dekodeeritud andmed](https://github.com/margushanni/Jooksuanaluusija/issues/10).
+- **Eesmärk:** vältida muutumatute kohalike FIT-failide uuesti dekodeerimist igal käivitusel.
+- **Muudatused:** lisatud JSON-vahemälu `.garmin-private\run-analysis-cache.json`, kuhu salvestatakse parsitud jooksuandmed faili suuruse ja muutmisaja signatuuriga. Käivitusel kasutatakse kehtivaid kirjeid, muudetud/uued failid dekodeeritakse uuesti ja vigased failid proovitatakse järgmisel käivitusel uuesti. Laadimise kokkuvõte näitab vahemälu tabamusi ja dekodeeritud failide arvu. Vahemälu asub Gitist välja jäetud privaatses kaustas; juhend uuendatud.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** esimesel käivitusel luuakse vahemälu; järgmistel käivitustel kasutatakse muutumatute FIT-failide parsitud tulemusi. Käivitusaja paranemine vajab kasutaja arvutis kinnitamist.

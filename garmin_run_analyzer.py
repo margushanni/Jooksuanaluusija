@@ -33,6 +33,8 @@ FIT_DIR = ROOT / "data" / "fit"
 INCOMING_DIR = ROOT / "data" / ".mtp-incoming"
 API_INCOMING_DIR = ROOT / "data" / ".api-incoming"
 TOKEN_CACHE = ROOT / ".garmin-private" / "bearer-token-cache.json"
+RUN_CACHE = ROOT / ".garmin-private" / "run-analysis-cache.json"
+RUN_CACHE_VERSION = 1
 DEFAULT_MAX_PACE_S_PER_KM = 5 * 60 + 30
 MAX_RATE_LIMIT_RETRIES = 3
 
@@ -59,6 +61,82 @@ class Run:
         if self.distance_m <= 0 or self.duration_s <= 0:
             return None
         return self.duration_s / (self.distance_m / 1000)
+
+
+def _cache_path_key(path: Path) -> str:
+    return str(path.resolve()).casefold()
+
+
+def _serialize_run(run: Run) -> dict[str, Any]:
+    return {
+        "key": run.key,
+        "start": run.start.isoformat(),
+        "distance_m": run.distance_m,
+        "duration_s": run.duration_s,
+        "ascent_m": run.ascent_m,
+        "sport": run.sport,
+        "self_rpe": run.self_rpe,
+        "self_feel": run.self_feel,
+        "average_heart_rate": run.average_heart_rate,
+        "active_lap_paces": run.active_lap_paces,
+        "active_lap_distances": run.active_lap_distances,
+        "active_lap_durations": run.active_lap_durations,
+        "active_lap_heart_rates": run.active_lap_heart_rates,
+    }
+
+
+def _deserialize_run(path: Path, payload: Any) -> Run:
+    if not isinstance(payload, dict):
+        raise ValueError("Vahemälukirje kuju ei sobi.")
+
+    def optional_float(value: Any) -> float | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("Vahemälus on vigane arvväli.")
+        return float(value)
+
+    def float_list(name: str) -> list[float]:
+        values = payload.get(name)
+        if not isinstance(values, list):
+            raise ValueError("Vahemälus on vigane lõikude loend.")
+        result = [optional_float(value) for value in values]
+        if any(value is None for value in result):
+            raise ValueError("Vahemälus on tühi lõigu väärtus.")
+        return [float(value) for value in result]
+
+    heart_rates = payload.get("active_lap_heart_rates")
+    if not isinstance(heart_rates, list):
+        raise ValueError("Vahemälus on vigane pulsiloend.")
+    heart_rate_values = [optional_float(value) for value in heart_rates]
+
+    return Run(
+        key=str(payload["key"]),
+        path=path,
+        start=datetime.fromisoformat(str(payload["start"])),
+        distance_m=float(optional_float(payload["distance_m"])),
+        duration_s=float(optional_float(payload["duration_s"])),
+        ascent_m=optional_float(payload.get("ascent_m")),
+        sport=str(payload.get("sport") or ""),
+        self_rpe=optional_float(payload.get("self_rpe")),
+        self_feel=optional_float(payload.get("self_feel")),
+        average_heart_rate=optional_float(payload.get("average_heart_rate")),
+        active_lap_paces=float_list("active_lap_paces"),
+        active_lap_distances=float_list("active_lap_distances"),
+        active_lap_durations=float_list("active_lap_durations"),
+        active_lap_heart_rates=heart_rate_values,
+    )
+
+
+def _cache_record(stat: os.stat_result, status: str, run: Run | None = None) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+        "status": status,
+    }
+    if run is not None:
+        record["run"] = _serialize_run(run)
+    return record
 
 
 def _message_list(messages: dict[str, Any], kind: str) -> list[dict[str, Any]]:
@@ -549,10 +627,53 @@ class RunAnalyzer(tk.Tk):
         errors = 0
         examples: list[str] = []
         recovered = 0
+        cache_hits = 0
+        decoded = 0
         total = len(paths)
+        try:
+            cache_payload = json.loads(RUN_CACHE.read_text(encoding="utf-8"))
+            cached_files = (
+                cache_payload.get("files", {})
+                if isinstance(cache_payload, dict) and cache_payload.get("version") == RUN_CACHE_VERSION
+                else {}
+            )
+            if not isinstance(cached_files, dict):
+                cached_files = {}
+        except (OSError, ValueError, TypeError):
+            cached_files = {}
+
+        updated_cache: dict[str, dict[str, Any]] = {}
         for index, path in enumerate(paths, start=1):
             try:
-                run = decode_run(path)
+                stat = path.stat()
+                path_key = _cache_path_key(path)
+                entry = cached_files.get(path_key)
+                cache_hit = False
+                cache_status: str | None = None
+                run: Run | None = None
+                if (
+                    isinstance(entry, dict)
+                    and entry.get("size") == stat.st_size
+                    and entry.get("mtime_ns") == stat.st_mtime_ns
+                ):
+                    if entry.get("status") == "run":
+                        try:
+                            run = _deserialize_run(path, entry.get("run"))
+                            cache_status = "run"
+                            cache_hit = True
+                        except (KeyError, TypeError, ValueError, OverflowError):
+                            pass
+                    elif entry.get("status") == "skipped":
+                        cache_status = "skipped"
+                        cache_hit = True
+
+                if cache_hit:
+                    cache_hits += 1
+                else:
+                    decoded += 1
+                    run = decode_run(path)
+                    cache_status = "run" if run else "skipped"
+
                 if run:
                     if path.parent == unparsed_dir:
                         target = FIT_DIR / f"{run.key}.fit"
@@ -563,15 +684,44 @@ class RunAnalyzer(tk.Tk):
                         run.path = target
                         recovered += 1
                     loaded[run.key] = run
+                    cached_path_stat = run.path.stat()
+                    updated_cache[_cache_path_key(run.path)] = _cache_record(
+                        cached_path_stat, "run", run
+                    )
                 else:
                     skipped += 1
+                    if cache_status == "skipped":
+                        updated_cache[path_key] = _cache_record(stat, "skipped")
             except Exception as exc:
                 errors += 1
                 if len(examples) < 3:
                     examples.append(f"{path.name}: {exc}")
             if index % 5 == 0 or index == total:
-                self._local_load_queue.put(("progress", (index, total)))
-        self._local_load_queue.put(("done", (loaded, skipped, errors, examples, recovered)))
+                self._local_load_queue.put(("progress", (index, total, cache_hits, decoded)))
+
+        cache_saved = True
+        cache_temp = RUN_CACHE.with_name(RUN_CACHE.name + ".tmp")
+        try:
+            RUN_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            cache_temp.write_text(
+                json.dumps(
+                    {"version": RUN_CACHE_VERSION, "files": updated_cache},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+                encoding="utf-8",
+            )
+            os.replace(cache_temp, RUN_CACHE)
+        except (OSError, TypeError, ValueError):
+            cache_saved = False
+            try:
+                cache_temp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+        self._local_load_queue.put(
+            ("done", (loaded, skipped, errors, examples, recovered, cache_hits, decoded, cache_saved))
+        )
 
     def _process_local_file_queue(self) -> None:
         while True:
@@ -580,15 +730,21 @@ class RunAnalyzer(tk.Tk):
             except queue.Empty:
                 break
             if kind == "progress":
-                done, total = payload
+                done, total, cache_hits, decoded = payload
                 self.load_progress.configure(maximum=total, value=done)
-                self.load_status.set(f"Laadin kohalikke FIT-faile taustal: {done}/{total}…")
+                self.load_status.set(
+                    f"Laadin kohalikke FIT-faile: {done}/{total} · "
+                    f"vahemälust {cache_hits}, dekodeeritud {decoded}…"
+                )
             elif kind == "done":
-                loaded, skipped, errors, examples, recovered = payload
+                loaded, skipped, errors, examples, recovered, cache_hits, decoded, cache_saved = payload
                 self.runs.update(loaded)
                 self._refresh()
                 self.load_progress.configure(value=self.load_progress["maximum"])
-                summary = f"Kohalike FIT-failide laadimine valmis: {len(loaded)} jooksu."
+                summary = (
+                    f"Kohalike FIT-failide laadimine valmis: {len(loaded)} jooksu "
+                    f"(vahemälust {cache_hits}, dekodeeritud {decoded})."
+                )
                 if recovered:
                     summary += f" Taastasin {recovered} varasemat jooksu."
                 if skipped:
@@ -597,6 +753,8 @@ class RunAnalyzer(tk.Tk):
                     summary += f" {errors} faili lugemisel tekkis viga."
                     if examples:
                         summary += f" Näide: {examples[0]}"
+                if not cache_saved:
+                    summary += " Vahemälu salvestamine ebaõnnestus; järgmisel käivitusel loetakse failid uuesti."
                 self.load_status.set(summary)
                 return
         self.after(100, self._process_local_file_queue)
