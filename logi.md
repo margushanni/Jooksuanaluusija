@@ -153,3 +153,11 @@ Projektitööde lühike kronoloogiline arvestus. Iga uue arenduskorraga lisataks
 - **Muudatused:** lisatud JSON-vahemälu `.garmin-private\run-analysis-cache.json`, kuhu salvestatakse parsitud jooksuandmed faili suuruse ja muutmisaja signatuuriga. Käivitusel kasutatakse kehtivaid kirjeid, muudetud/uued failid dekodeeritakse uuesti ja vigased failid proovitatakse järgmisel käivitusel uuesti. Laadimise kokkuvõte näitab vahemälu tabamusi ja dekodeeritud failide arvu. Vahemälu asub Gitist välja jäetud privaatses kaustas; juhend uuendatud.
 - **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
 - **Tulemus:** esimesel käivitusel luuakse vahemälu; järgmistel käivitustel kasutatakse muutumatute FIT-failide parsitud tulemusi. Käivitusaja paranemine vajab kasutaja arvutis kinnitamist.
+
+## 2026-12-07 — Jooksutabeli veergude järgi sortimine
+
+- **Seotud Issue:** [#11 — Lisa jooksutabeli veergude järgi sortimine](https://github.com/margushanni/Jooksuanaluusija/issues/11).
+- **Eesmärk:** lubada tabeli veerupäistel klõpsates jooksud tõusvalt või langevalt järjestada.
+- **Muudatused:** kõigile veerupäistele lisatud klõpsusortimine koos suunanoolega. Kuupäevad, arvväärtused, kestused ja RPE sorteeritakse sisulise väärtuse järgi; puuduvad väärtused jäävad lõppu. Aktiivne sort säilib filtri uuendamisel, kui veerg on nähtav. Täiendatud käivitusjuhendit.
+- **Kontroll:** `git diff --check` läbis. Rakendust ega teste ei käivitatud.
+- **Tulemus:** tabeli ridu saab iga nähtava veeru järgi mõlemas suunas sortida.

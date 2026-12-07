@@ -472,6 +472,10 @@ class RunAnalyzer(tk.Tk):
         self._local_load_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._api_import_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._api_import_running = False
+        self._table_sort_values: dict[str, dict[str, Any]] = {}
+        self._heading_titles: dict[str, str] = {}
+        self._active_sort_column: str | None = "date"
+        self._active_sort_descending = True
         self._build_ui()
         self._refresh()
         self._start_local_file_load()
@@ -586,8 +590,13 @@ class RunAnalyzer(tk.Tk):
             "work_distance": ("Töökilomeetrid", 110),
             "ascent": ("Tõus", 80),
         }
+        self._heading_titles = {column: title for column, (title, _width) in headers.items()}
         for col, (title, width) in headers.items():
-            self.table.heading(col, text=title)
+            self.table.heading(
+                col,
+                text=title,
+                command=lambda column=col: self._sort_table(column),
+            )
             self.table.column(col, width=width, anchor="center")
         self.table.pack(fill="both", expand=True)
 
@@ -1398,6 +1407,7 @@ class RunAnalyzer(tk.Tk):
             return
         for row in self.table.get_children():
             self.table.delete(row)
+        self._table_sort_values = {}
         active_only = self.run_filter_var.get() == "Ainult aktiivlõikudega"
 
         def pace_matches(pace: float | None) -> bool:
@@ -1420,22 +1430,32 @@ class RunAnalyzer(tk.Tk):
         ]
         ordered = sorted(filtered, key=lambda run: run.start, reverse=True)
         if active_only:
-            self.table.configure(
-                displaycolumns=(
-                    "date", "self_rating", "distance", "duration", "active_laps",
-                    "work_pace", "work_time", "work_distance", "ascent",
-                )
+            visible_columns = (
+                "date", "self_rating", "distance", "duration", "active_laps",
+                "work_pace", "work_time", "work_distance", "ascent",
             )
+            self.table.configure(displaycolumns=visible_columns)
             self.table.heading("active_laps", text="Valitud lõikeid")
             self.table.heading("work_pace", text="Töötempo")
             self.table.heading("work_time", text="Töömin")
             self.table.heading("work_distance", text="Töökilomeetrid")
-        else:
-            self.table.configure(
-                displaycolumns=("date", "self_rating", "distance", "duration", "active_laps", "work_pace", "ascent")
+            self._heading_titles.update(
+                active_laps="Valitud lõikeid",
+                work_pace="Töötempo",
+                work_time="Töömin",
+                work_distance="Töökilomeetrid",
             )
+        else:
+            visible_columns = (
+                "date", "self_rating", "distance", "duration", "active_laps", "work_pace", "ascent"
+            )
+            self.table.configure(displaycolumns=visible_columns)
             self.table.heading("active_laps", text="Aktiivlõike")
             self.table.heading("work_pace", text="Keskmine tempo")
+            self._heading_titles.update(active_laps="Aktiivlõike", work_pace="Keskmine tempo")
+        if self._active_sort_column not in visible_columns:
+            self._active_sort_column = None
+            self._active_sort_descending = False
         for run in ordered:
             key = run.key
             if active_only:
@@ -1454,6 +1474,23 @@ class RunAnalyzer(tk.Tk):
                 shown_time = _format_duration(run.duration_s)
                 shown_distance = f"{run.distance_m / 1000:.1f} km"
             pace_label = _format_pace(analyzed_pace)
+            if run.self_rpe is not None:
+                rating_sort = (0, run.self_rpe, run.self_feel if run.self_feel is not None else -1)
+            elif run.self_feel is not None:
+                rating_sort = (1, run.self_feel, 0)
+            else:
+                rating_sort = None
+            self._table_sort_values[key] = {
+                "date": run.start,
+                "self_rating": rating_sort,
+                "distance": run.distance_m,
+                "duration": run.duration_s,
+                "active_laps": len(work_laps) if active_only else len(run.active_lap_paces) or None,
+                "work_pace": analyzed_pace,
+                "work_time": sum(lap[2] for lap in work_laps) if active_only else run.duration_s,
+                "work_distance": sum(lap[1] for lap in work_laps) if active_only else run.distance_m,
+                "ascent": run.ascent_m,
+            }
             self.table.insert(
                 "",
                 "end",
@@ -1470,7 +1507,41 @@ class RunAnalyzer(tk.Tk):
                     f"{run.ascent_m:.0f} m" if run.ascent_m is not None else "—",
                 ),
             )
+        if self._active_sort_column is not None:
+            self._sort_table(self._active_sort_column, toggle=False)
         self._update_summary(ordered, min_pace, max_pace, self.metric_var.get())
+
+    def _sort_table(self, column: str, *, toggle: bool = True) -> None:
+        if column not in self._heading_titles:
+            return
+        if toggle:
+            if self._active_sort_column == column:
+                self._active_sort_descending = not self._active_sort_descending
+            else:
+                self._active_sort_column = column
+                self._active_sort_descending = False
+        descending = self._active_sort_descending
+        item_ids = list(self.table.get_children())
+        present = [
+            item_id for item_id in item_ids
+            if self._table_sort_values.get(item_id, {}).get(column) is not None
+        ]
+        missing = [
+            item_id for item_id in item_ids
+            if self._table_sort_values.get(item_id, {}).get(column) is None
+        ]
+        present.sort(
+            key=lambda item_id: self._table_sort_values[item_id][column],
+            reverse=descending,
+        )
+        for index, item_id in enumerate(present + missing):
+            self.table.move(item_id, "", index)
+
+        for name, title in self._heading_titles.items():
+            if name == column:
+                arrow = " ↓" if descending else " ↑"
+                title = f"{title}{arrow}"
+            self.table.heading(name, text=title)
 
     def _update_summary(
         self, runs: list[Run], min_pace: float | None, max_pace: float | None, metric: str

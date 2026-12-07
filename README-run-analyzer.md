@@ -46,6 +46,8 @@ MTP lugemiseks peab kell olema Windowsiga ühendatud andmekaabliga. Sulge enne i
 
 Tabel näitab treeningu kuupäeva, FIT-enesehinnangut (RPE skaalal 0–10 ja enesetunne skaalal 0–100), distantsi ja kestust. **Analüüsi jooksud** valikuga saab kuvada kõik jooksud või ainult need, mille FIT-failis on aktiivlõigud märgitud. Kui valitud on **Kõik jooksud**, võrreldakse tempovahemikuga kogu jooksu keskmist tempot. Kui valitud on **Ainult aktiivlõikudega**, võrreldakse tempovahemikuga aktiivlõikude tempoid ning tabel näitab valitud lõikude arvu, tööaega, töödistantse ja töötempot. Filtrile mittevastavad jooksud jäetakse tabelist ja kokkuvõttest välja.
 
+Tabeli veerupäisele klõpsates sorteeritakse read selle veeru järgi. Esimene klõps sorteerib kasvavalt, järgmine klõps sama päise peal kahanevalt; päise nool näitab suunda. Puuduvad väärtused jäävad sortimisel lõppu.
+
 Analüüsi saab piirata algus- ja lõppkuupäevaga; kuupäeva valimiseks ava vastava välja kõrval kalendrivaade. Kalendri päises saab kuu ja aasta otse rippmenüüst valida, nii ei pea nooltega kuude kaupa liikuma. Kuupäeva võib ka otse sisestada kujul `AAAA-KK-PP`. **Kuva kõik kuupäevad** eemaldab kuupäevapiirangu. Valitud filtrid rakenduvad tabelile ja kokkuvõttele ning tühja tulemuse korral antakse sellest teada.
 
 Väljal **Pingutuse mõõdik** vali analüüsiks **RPE** või **Pulsisagedus**. Kõigi jooksude režiimis loetakse pulss FIT-i sessiooni keskmisest pulsist; aktiivlõikude režiimis iga valitud `active`-ringi keskmisest pulsist. Pulsinäiduta treeninguid ega lõike pulsi kokkuvõttesse ei lisata; kokkuvõte näitab, mitu treeningut ja lõiku kasutati. Pulsi tulemused rühmitatakse 5 lööki/min vahemikesse.
